@@ -1,7 +1,8 @@
-
 package com.freshtrack.ocr.data
 
 import com.freshtrack.ocr.BuildConfig
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -35,6 +36,7 @@ interface GeminiService {
     ): retrofit2.Response<GeminiResponse>
 }
 
+/** Direct mode: the app holds the Gemini key (development only). */
 private class ApiKeyInterceptor(
     private val apiKey: String
 ) : Interceptor {
@@ -49,19 +51,55 @@ private class ApiKeyInterceptor(
     }
 }
 
+/** Proxy mode: the signed-in user's Supabase token; the Gemini key stays on the server. */
+private class UserTokenInterceptor : Interceptor {
+
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val token = SupabaseClientProvider.client.auth.currentSessionOrNull()?.accessToken
+
+        val request = chain.request().newBuilder()
+            .header("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            .apply { if (token != null) header("Authorization", "Bearer $token") }
+            .build()
+
+        return chain.proceed(request)
+    }
+}
+
+/**
+ * Every AI call in the app goes through here.
+ *
+ * - GEMINI_USE_PROXY=true (local.properties): calls go to the Supabase Edge Function
+ *   "gemini-proxy". No Gemini key is needed in the app; the user must be logged in.
+ * - otherwise: calls go straight to Google with GEMINI_API_KEY (old behaviour).
+ */
 object GeminiClient {
+
+    private val useProxy: Boolean
+        get() = BuildConfig.GEMINI_USE_PROXY && BuildConfig.SUPABASE_URL.isNotBlank()
+
+    /** Not blank when AI calls can be made. Screens use it for their "AI not set up" check. */
+    val credential: String
+        get() = if (useProxy) "via-supabase-proxy" else BuildConfig.GEMINI_API_KEY
 
     private val okHttpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .addInterceptor(ApiKeyInterceptor(BuildConfig.GEMINI_API_KEY))
+            .addInterceptor(if (useProxy) UserTokenInterceptor() else ApiKeyInterceptor(BuildConfig.GEMINI_API_KEY))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
     }
 
+    private val baseUrl: String
+        get() = if (useProxy) {
+            BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/gemini-proxy/"
+        } else {
+            "https://generativelanguage.googleapis.com/"
+        }
+
     val service: GeminiService by lazy {
         Retrofit.Builder()
-            .baseUrl("https://generativelanguage.googleapis.com/")
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

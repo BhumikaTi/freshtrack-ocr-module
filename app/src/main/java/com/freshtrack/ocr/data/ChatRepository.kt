@@ -21,7 +21,7 @@ sealed class ChatResult {
 class ChatRepository(
     private val productDao: ProductDao,
     private val service: GeminiService = GeminiClient.service,
-    private val apiKey: String = BuildConfig.GEMINI_API_KEY
+    private val apiKey: String = GeminiClient.credential
 ) {
 
     suspend fun send(

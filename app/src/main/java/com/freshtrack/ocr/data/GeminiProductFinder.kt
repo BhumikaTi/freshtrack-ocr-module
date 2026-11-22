@@ -20,7 +20,7 @@ sealed class GeminiResult {
 
 class GeminiProductFinder(
     private val service: GeminiService = GeminiClient.service,
-    private val apiKey: String = BuildConfig.GEMINI_API_KEY
+    private val apiKey: String = GeminiClient.credential
 ) {
 
     private val gson = Gson()

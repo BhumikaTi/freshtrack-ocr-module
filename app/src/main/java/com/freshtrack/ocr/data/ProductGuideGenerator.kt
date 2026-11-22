@@ -32,15 +32,10 @@ sealed class GuideResult {
  * sticks to general facts about the product type.
  */
 class ProductGuideGenerator(
-    private val service: GeminiService = GeminiClient.service,
-    private val apiKey: String = BuildConfig.GEMINI_API_KEY
+    private val ai: AIService = GeminiAIService()
 ) {
 
     suspend fun generate(product: ProductInfo): GuideResult = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) {
-            return@withContext GuideResult.Unavailable("The AI guide isn't set up in this build.")
-        }
-
         val ingredients = product.ingredientsText?.trim()?.takeIf { it.isNotBlank() }
 
         try {
@@ -75,31 +70,23 @@ class ProductGuideGenerator(
         search: Boolean,
         basis: GuideBasis
     ): GuideResult {
-        val request = GeminiRequest(
-            contents = listOf(GeminiContent(listOf(GeminiPart(prompt(product, ingredients, search, basis))))),
-            tools = if (search) listOf(GeminiTool()) else null
-        )
+        val result = ai.generate(prompt(product, ingredients, search, basis), useSearch = search)
+        Log.d(TAG, "guide(${product.name}, $basis): ${result::class.simpleName}")
 
-        val response = service.generate(BuildConfig.GEMINI_CHAT_MODEL, request)
-        Log.d(TAG, "guide(${product.name}, $basis): httpCode=${response.code()}")
-
-        if (!response.isSuccessful) {
-            Log.w(TAG, "guide failed: ${response.code()} ${response.errorBody()?.string()}")
-            return GuideResult.Unavailable(
-                when (response.code()) {
-                    429 -> "The AI limit has been reached for now. Try again later."
-                    else -> "The AI guide is unavailable right now."
+        val answer = when (result) {
+            is AIResult.Failure -> return GuideResult.Unavailable(
+                when (result.reason) {
+                    AIFailure.NOT_CONFIGURED -> "The AI guide isn't set up in this build."
+                    AIFailure.RATE_LIMITED -> "The AI limit has been reached for now. Try again later."
+                    AIFailure.OFFLINE -> "There was no connection for the AI guide."
+                    AIFailure.UNAVAILABLE -> "The AI guide is unavailable right now."
                 }
             )
+            is AIResult.Text -> result
         }
 
-        val candidate = response.body()?.candidates?.firstOrNull()
-        val text = candidate?.content?.parts?.mapNotNull { it.text }?.joinToString("")?.trim().orEmpty()
-        if (text.isBlank()) return GuideResult.Unavailable("The AI gave no answer.")
-
-        if (search && !usedWebSearch(candidate?.groundingMetadata)) {
-            return GuideResult.Unavailable(NO_SOURCES)
-        }
+        if (search && !answer.groundedBySearch) return GuideResult.Unavailable(NO_SOURCES)
+        val text = answer.text
 
         // Strip any markdown the model adds despite being told not to.
         val clean = text.replace("**", "").replace("```", "").replace(Regex("(?m)^#+\\s*"), "").trim()
@@ -140,12 +127,6 @@ class ProductGuideGenerator(
             - If you are not sure about something, say "not sure" instead of guessing.
             - Keep the whole answer under 120 words.
         """.trimIndent()
-    }
-
-    private fun usedWebSearch(metadata: com.google.gson.JsonElement?): Boolean {
-        if (metadata == null || !metadata.isJsonObject) return false
-        val chunks = metadata.asJsonObject.getAsJsonArray("groundingChunks")
-        return chunks != null && chunks.size() > 0
     }
 
     companion object {

@@ -60,7 +60,7 @@ object GeminiVisionDateReader {
     suspend fun read(
         bitmap: Bitmap,
         service: GeminiService = GeminiClient.service,
-        apiKey: String = BuildConfig.GEMINI_API_KEY
+        apiKey: String = GeminiClient.credential
     ): VisionDateResult = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
             return@withContext VisionDateResult.NotFound("AI is not set up in this build")
