@@ -609,6 +609,17 @@ class ProductListActivity : AppCompatActivity() {
         textColumn.addView(nameText)
         textColumn.addView(categoryText, categoryParams)
         textColumn.addView(expiryText, expiryParams)
+
+        if (product.quantity > 1.0) {
+            val qtyText = TextView(this)
+            qtyText.text = "Qty: " + (
+                    if (product.quantity % 1.0 == 0.0) product.quantity.toInt().toString()
+                    else String.format(java.util.Locale.getDefault(), "%.2f", product.quantity)
+                    )
+            qtyText.textSize = 13f
+            qtyText.setTextColor(getColor(R.color.text_secondary))
+            textColumn.addView(qtyText, expiryParams)
+        }
         textColumn.addView(statusText, statusParams)
 
         val topRow = LinearLayout(this)

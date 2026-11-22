@@ -141,7 +141,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Food to finish before it goes off"
+                android:text="Use these first"
                 android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
@@ -183,6 +183,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:orientation="vertical"
+                android:visibility="gone" />
+
+            <!-- Monthly used / wasted -->
+            <TextView
+                android:id="@+id/tvMonthStats"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text=""
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
                 android:visibility="gone" />
 
             <!-- Your Products Heading -->

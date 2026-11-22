@@ -203,9 +203,11 @@ class ChatRepository(
         val result = UseFirstSelector.select(products)
         val out = StringBuilder()
 
-        if (result.useFirst.isNotEmpty()) {
+        val foodToUse = result.useFirst.filter { it.isFood }
+
+        if (foodToUse.isNotEmpty()) {
             out.append("\n\nUSE FIRST (food that is still good, soonest expiry first):")
-            result.useFirst.take(MAX_USE_FIRST).forEach { item ->
+            foodToUse.take(MAX_USE_FIRST).forEach { item ->
                 out.append("\n- ${item.product.productName.oneLine()} | ")
                 out.append(
                     when (item.daysLeft) {

@@ -11,16 +11,19 @@ enum class Urgency {
     TODAY,          // expires today
     WITHIN_3_DAYS,  // 1 to 3 days left
     THIS_WEEK,      // 4 to 7 days left
-    LATER           // more than 7 days left
+    LATER           // 8 or more days left
 }
 
-/** A food item that is still good, with the days left. */
+/** An item that is still good and expires soon, with the days left. */
 data class UseFirstItem(
     val product: Product,
     val expiry: LocalDate,
     val daysLeft: Int,
     val urgency: Urgency
-)
+) {
+    /** False for medicines, cosmetics, personal care, cleaning and pet items. */
+    val isFood: Boolean get() = UseFirstSelector.isFood(product.category)
+}
 
 /** An item whose date has passed. Shown separately and never as "use first". */
 data class ExpiredItem(
@@ -30,7 +33,7 @@ data class ExpiredItem(
 )
 
 data class UseFirstResult(
-    /** Food that is still good, earliest expiry first. */
+    /** Items that are still good and expire soon: food first, then other products. */
     val useFirst: List<UseFirstItem>,
     /** Anything past its date, most recently expired first. Check and discard. */
     val expired: List<ExpiredItem>,
@@ -49,10 +52,12 @@ data class UseFirstResult(
  *     as the last day of that month.
  *  2. A date before today means expired. Expired items are listed separately, for every
  *     category, and are never put in the "use first" list.
- *  3. Only food categories can be "use first". Medicines, cosmetics, personal care, cleaning
- *     and pet items are left out, because "use it up" does not apply to them. They still get
- *     expiry reminders and still show up as expired.
- *  4. Food that is still good is sorted by earliest expiry. On the same day, fresh food
+ *  3. Food is always a "use first" candidate, however far away its date is.
+ *     Medicines, cosmetics, personal care, cleaning and pet items only count when they expire
+ *     within [USE_FIRST_WINDOW_DAYS] days (two weeks); otherwise they are left out.
+ *  4. Order: anything expiring within two weeks comes first (food before other products),
+ *     soonest expiry first; then food that expires later. So an antiseptic cream that expires
+ *     next week beats a tin of food that expires in five weeks. On the same day fresh food
  *     (fruit, dairy, meat, bakery) comes before drinks, snacks and pantry items, then by name.
  *  5. Food with a date that cannot be read goes in its own list. A date is never guessed.
  *
@@ -80,9 +85,13 @@ object UseFirstSelector {
         "medicines"
     )
 
+    /** Non-food items only count as "use first" inside this many days. */
+    const val USE_FIRST_WINDOW_DAYS = 14
+
     fun select(
         products: List<Product>,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        windowDays: Int = USE_FIRST_WINDOW_DAYS
     ): UseFirstResult {
 
         val useFirst = ArrayList<UseFirstItem>()
@@ -105,16 +114,18 @@ object UseFirstSelector {
                 daysLeft < 0 ->
                     expired += ExpiredItem(product, expiry, -daysLeft)
 
-                food ->
+                daysLeft <= windowDays || food ->
                     useFirst += UseFirstItem(product, expiry, daysLeft, urgencyOf(daysLeft))
 
-                else -> Unit   // not food: no "use first" nudge
+                else -> Unit   // non-food that lasts a long time: no nudge
             }
         }
 
         return UseFirstResult(
             useFirst = useFirst.sortedWith(
-                compareBy<UseFirstItem> { it.expiry }
+                compareBy<UseFirstItem> { if (it.daysLeft <= windowDays) 0 else 1 }
+                    .thenBy { if (it.isFood) 0 else 1 }
+                    .thenBy { it.expiry }
                     .thenBy { freshnessRank(it.product.category) }
                     .thenBy { it.product.productName.lowercase() }
             ),

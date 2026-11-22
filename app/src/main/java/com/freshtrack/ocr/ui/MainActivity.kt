@@ -32,6 +32,9 @@ import com.freshtrack.ocr.UseFirstSelector
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.auth.GuestSession
 import com.freshtrack.ocr.auth.SupabaseAuthRepository
+import com.freshtrack.ocr.StockRules
+import com.freshtrack.ocr.WasteStats
+import com.freshtrack.ocr.data.ConsumptionEvent
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
 import com.freshtrack.ocr.data.ShoppingItem
@@ -43,6 +46,7 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -68,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var useFirstContainer: LinearLayout
     private lateinit var useFirstEmpty: TextView
     private lateinit var expiredTitle: TextView
+    private lateinit var monthStats: TextView
     private lateinit var expiredContainer: LinearLayout
 
     private val database by lazy {
@@ -103,6 +108,9 @@ class MainActivity : AppCompatActivity() {
 
         expiredTitle =
             findViewById(R.id.tvExpiredTitle)
+
+        monthStats =
+            findViewById(R.id.tvMonthStats)
 
         expiredContainer =
             findViewById(R.id.layoutExpired)
@@ -157,8 +165,40 @@ class MainActivity : AppCompatActivity() {
         if (::recentProductsContainer.isInitialized) {
             loadRecentProducts()
             loadUseFirst()
+            loadMonthStats()
             loadShoppingPreview()
             syncWithCloud()
+        }
+    }
+
+    // ---------- USED / WASTED THIS MONTH ----------
+
+    private fun loadMonthStats() {
+        lifecycleScope.launch {
+            try {
+                val userId = CurrentUserProvider.getUserId()
+                if (userId.isNullOrBlank()) {
+                    monthStats.visibility = View.GONE
+                    return@launch
+                }
+
+                val text = withContext(Dispatchers.IO) {
+                    val products = database.productDao().getAllProductsIncludingDeleted(userId)
+                    val events = database.consumptionEventDao().getAllEvents(userId)
+                    val stats = WasteStats.forMonth(YearMonth.now(), products, events)
+                    if (stats.used == 0.0 && stats.wasted == 0.0) null
+                    else WasteStats.format(stats)
+                }
+
+                if (text == null) {
+                    monthStats.visibility = View.GONE
+                } else {
+                    monthStats.text = text
+                    monthStats.visibility = View.VISIBLE
+                }
+            } catch (e: Exception) {
+                monthStats.visibility = View.GONE
+            }
         }
     }
 
@@ -173,6 +213,7 @@ class MainActivity : AppCompatActivity() {
             if (result.isSuccess) {
                 loadRecentProducts()
                 loadUseFirst()
+                loadMonthStats()
                 loadShoppingPreview()
             } else {
                 // Retry automatically in the background as soon as internet is back
@@ -350,7 +391,7 @@ class MainActivity : AppCompatActivity() {
         useFirstContainer.removeAllViews()
 
         if (items.isEmpty()) {
-            showUseFirstMessage("Nothing to use up. Scan some food to see it here.")
+            showUseFirstMessage("No food to use first right now.")
             return
         }
 
@@ -417,11 +458,11 @@ class MainActivity : AppCompatActivity() {
 
         return createItemCard(
             title = item.product.productName,
-            subtitle = "$label  ·  $date",
+            subtitle = "$label  ·  $date" + stockSuffix(item.product),
             subtitleColor = getColor(colorRes),
             buttonText = "Used",
             onButton = {
-                removeProduct(item.product, "\"${item.product.productName}\" marked as used")
+                markUsed(item.product)
             }
         )
     }
@@ -530,6 +571,91 @@ class MainActivity : AppCompatActivity() {
             else -> "Expires in $daysLeft days"
         }
 
+    /**
+     * "Used": takes one unit off the stock and records it in the consumption history.
+     * If that was the last unit the product is soft-deleted (history stays). Undo reverses it.
+     */
+    private fun markUsed(product: Product) {
+        lifecycleScope.launch {
+            try {
+                val userId = CurrentUserProvider.getUserId()
+                if (userId.isNullOrBlank()) return@launch
+
+                val result = StockRules.consume(product.quantity)
+                if (result.consumed <= 0.0) return@launch
+
+                val now = System.currentTimeMillis()
+
+                database.productDao().updateProduct(
+                    product.copy(
+                        quantity = result.remaining,
+                        deletedAt = if (result.usedUp) now else null,
+                        updatedAt = now
+                    )
+                )
+                database.consumptionEventDao().insertEvent(
+                    ConsumptionEvent(
+                        productSyncId = product.syncId,
+                        userId = userId,
+                        quantity = result.consumed,
+                        quantityUnit = product.quantityUnit,
+                        consumedAt = now
+                    )
+                )
+
+                loadRecentProducts()
+                loadUseFirst()
+                loadMonthStats()
+                syncWithCloud()
+
+                val name = product.productName
+                val message =
+                    if (result.usedUp) "\"$name\" used up"
+                    else "Used one \"$name\" (${formatQuantity(result.remaining)} left)"
+
+                Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG)
+                    .setAction("UNDO") {
+                        lifecycleScope.launch {
+                            val undoAt = System.currentTimeMillis()
+
+                            database.productDao().updateProduct(
+                                product.copy(
+                                    quantity = StockRules.restore(result.remaining, result.consumed),
+                                    deletedAt = null,
+                                    updatedAt = undoAt
+                                )
+                            )
+                            // History is append-only: a negative entry cancels the earlier one.
+                            database.consumptionEventDao().insertEvent(
+                                ConsumptionEvent(
+                                    productSyncId = product.syncId,
+                                    userId = userId,
+                                    quantity = -result.consumed,
+                                    quantityUnit = product.quantityUnit,
+                                    consumedAt = undoAt
+                                )
+                            )
+
+                            loadRecentProducts()
+                            loadUseFirst()
+                            loadMonthStats()
+                            syncWithCloud()
+                        }
+                    }.show()
+
+            } catch (exception: Exception) {
+                Toast.makeText(this@MainActivity, "Couldn't update the product.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    /** " · 3 in stock" when there is more than one, otherwise nothing. */
+    private fun stockSuffix(product: Product): String =
+        if (product.quantity > 1.0) "  ·  ${formatQuantity(product.quantity)} in stock" else ""
+
+    private fun formatQuantity(value: Double): String =
+        if (value % 1.0 == 0.0) value.toInt().toString() else String.format(java.util.Locale.getDefault(), "%.2f", value)
+
     /** Soft-deletes the product so deletion syncs to Supabase, with an Undo option. */
     private fun removeProduct(product: Product, message: String) {
         lifecycleScope.launch {
@@ -546,6 +672,7 @@ class MainActivity : AppCompatActivity() {
 
                 loadRecentProducts()
                 loadUseFirst()
+                loadMonthStats()
                 syncWithCloud()
 
                 Snackbar.make(
@@ -562,6 +689,7 @@ class MainActivity : AppCompatActivity() {
                         )
                         loadRecentProducts()
                         loadUseFirst()
+                        loadMonthStats()
                         syncWithCloud()
                     }
                 }.show()

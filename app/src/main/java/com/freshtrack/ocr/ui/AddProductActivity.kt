@@ -45,6 +45,7 @@ class AddProductActivity : AppCompatActivity() {
     private lateinit var etProductName: TextInputEditText
     private lateinit var etExpiryDate: TextInputEditText
     private lateinit var etLocation: TextInputEditText
+    private lateinit var etQuantity: TextInputEditText
     private lateinit var actvCategory: AutoCompleteTextView
     private lateinit var productDao: ProductDao
 
@@ -109,6 +110,7 @@ class AddProductActivity : AppCompatActivity() {
         etProductName = findViewById(R.id.etProductName)
         etExpiryDate = findViewById(R.id.etExpiryDate)
         etLocation = findViewById(R.id.etLocation)
+        etQuantity = findViewById(R.id.etQuantity)
         actvCategory = findViewById(R.id.actvCategory)
 
         // Expiry date is picked from the dialog, so don't open the keyboard here.
@@ -174,6 +176,18 @@ class AddProductActivity : AppCompatActivity() {
 
         if (!existingLocation.isNullOrBlank()) {
             etLocation.setText(existingLocation)
+        }
+
+        // When editing, show how many are in stock.
+        productId?.let { editingId ->
+            lifecycleScope.launch {
+                val userId = CurrentUserProvider.getUserId() ?: return@launch
+                val current = productDao.getProductById(editingId, userId) ?: return@launch
+                etQuantity.setText(
+                    if (current.quantity % 1.0 == 0.0) current.quantity.toInt().toString()
+                    else current.quantity.toString()
+                )
+            }
         }
 
         findViewById<MaterialButton>(R.id.btnBack).setOnClickListener {
@@ -516,6 +530,12 @@ class AddProductActivity : AppCompatActivity() {
         val location = etLocation.text.toString().trim()
         val category = actvCategory.text.toString().trim()
 
+        val quantity = etQuantity.text.toString().trim().toIntOrNull()
+        if (quantity == null || quantity < 1) {
+            etQuantity.error = "Enter 1 or more"
+            return
+        }
+
         if (category !in categories) {
             actvCategory.error = "Please select a valid category"
             return
@@ -555,7 +575,8 @@ class AddProductActivity : AppCompatActivity() {
                     category = category,
                     barcode = barcode,
                     imageUrl = imageUrl,
-                    userId = userId
+                    userId = userId,
+                    quantity = quantity.toDouble()
                 )
 
                 productDao.insertProduct(product)
@@ -583,6 +604,7 @@ class AddProductActivity : AppCompatActivity() {
                     expiryDate = expiryDate,
                     location = location,
                     category = category,
+                    quantity = quantity.toDouble(),
                     updatedAt = System.currentTimeMillis()
                 )
 

@@ -43,6 +43,11 @@ android {
             "GEMINI_USE_SEARCH",
             localProps.getProperty("GEMINI_USE_SEARCH", "false")
         )
+        buildConfigField(
+            "boolean",
+            "GEMINI_USE_PROXY",
+            localProps.getProperty("GEMINI_USE_PROXY", "false")
+        )
 
         buildConfigField(
             "String",
