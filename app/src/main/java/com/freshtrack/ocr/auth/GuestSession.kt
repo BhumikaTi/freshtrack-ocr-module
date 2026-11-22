@@ -43,14 +43,18 @@ object GuestSession {
         val database = ProductDatabase.getDatabase(context)
         val guestId = CurrentUserProvider.GUEST_USER_ID
 
+        val now = System.currentTimeMillis()
+
         database.productDao().moveGuestProducts(
             newUserId = userId,
-            guestId = guestId
+            guestId = guestId,
+            timestamp = now
         )
 
         database.shoppingItemDao().moveGuestItems(
             newUserId = userId,
-            guestId = guestId
+            guestId = guestId,
+            timestamp = now
         )
 
         clear(context)
