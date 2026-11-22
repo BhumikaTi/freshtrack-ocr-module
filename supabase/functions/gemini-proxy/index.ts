@@ -18,6 +18,26 @@ const ALLOWED_MODELS = new Set(
 const MAX_BODY_BYTES = 6_000_000; // a 2048px JPEG as base64 is well under this
 const UPSTREAM_TIMEOUT_MS = 50_000;
 
+// Per-user limit: at most RATE_LIMIT_MAX requests per RATE_LIMIT_WINDOW_MS.
+// Kept in memory, so it is a simple safeguard for the free quota, not a strict guarantee
+// (a fresh function instance starts counting again).
+const RATE_LIMIT_MAX = Number(Deno.env.get("RATE_LIMIT_MAX") ?? "30");
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const recentCalls = new Map<string, number[]>();
+
+/** Returns seconds to wait if this user is over the limit, otherwise 0. */
+function overLimit(userId: string): number {
+  const now = Date.now();
+  const calls = (recentCalls.get(userId) ?? []).filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
+  if (calls.length >= RATE_LIMIT_MAX) {
+    recentCalls.set(userId, calls);
+    return Math.ceil((RATE_LIMIT_WINDOW_MS - (now - calls[0])) / 1000);
+  }
+  calls.push(now);
+  recentCalls.set(userId, calls);
+  return 0;
+}
+
 function json(status: number, message: string): Response {
   return new Response(JSON.stringify({ error: { message } }), {
     status,
@@ -47,6 +67,17 @@ Deno.serve(async (req: Request) => {
   const claims = claimsOf(req);
   if (!claims || claims.role !== "authenticated" || !claims.sub) {
     return json(401, "Please log in to use AI features.");
+  }
+
+  const wait = overLimit(claims.sub);
+  if (wait > 0) {
+    return new Response(
+      JSON.stringify({ error: { message: "Too many AI requests. Please wait a moment." } }),
+      {
+        status: 429,
+        headers: { "content-type": "application/json", "retry-after": String(wait) },
+      },
+    );
   }
 
   // Accept only generateContent for an allowed model: /.../v1beta/models/<model>:generateContent
