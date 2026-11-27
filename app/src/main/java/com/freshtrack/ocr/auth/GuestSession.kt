@@ -42,6 +42,7 @@ object GuestSession {
     suspend fun moveGuestDataTo(context: Context, userId: String) {
         val database = ProductDatabase.getDatabase(context)
         val guestId = CurrentUserProvider.GUEST_USER_ID
+        val now = System.currentTimeMillis()
 
         val now = System.currentTimeMillis()
 

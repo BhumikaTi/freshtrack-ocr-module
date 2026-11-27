@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.PasswordValidator
+import com.freshtrack.ocr.auth.PasswordVisibility
 import com.freshtrack.ocr.auth.SupabaseAuthRepository
 import com.freshtrack.ocr.auth.SupabaseClientProvider
 import com.google.android.material.button.MaterialButton
@@ -35,6 +36,10 @@ class ResetPasswordActivity : AppCompatActivity() {
         etNewPassword = findViewById(R.id.etNewPassword)
         etConfirmPassword = findViewById(R.id.etConfirmPassword)
         btnUpdatePassword = findViewById(R.id.btnUpdatePassword)
+
+        // Show / hide eye icon on both password fields.
+        PasswordVisibility.attach(etNewPassword)
+        PasswordVisibility.attach(etConfirmPassword)
 
         btnUpdatePassword.isEnabled = false
 

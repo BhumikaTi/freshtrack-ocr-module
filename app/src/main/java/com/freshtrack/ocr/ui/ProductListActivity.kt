@@ -544,23 +544,28 @@ class ProductListActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
-        // Delete click (soft delete so cloud syncs the deletion)
-
+        // Delete click: ask first, then soft delete so cloud syncs the deletion
         deleteButton.setOnClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Delete product?")
+                .setMessage("Remove ${product.productName} from your products?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete") { _, _ ->
+                    lifecycleScope.launch {
+                        val userId = CurrentUserProvider.getUserId()
+                            ?: return@launch
 
-            lifecycleScope.launch {
-                val userId = CurrentUserProvider.getUserId()
-                    ?: return@launch
+                        productDao.softDeleteProductById(
+                            productId = product.id,
+                            userId = userId,
+                            timestamp = System.currentTimeMillis()
+                        )
 
-                productDao.softDeleteProductById(
-                    productId = product.id,
-                    userId = userId,
-                    timestamp = System.currentTimeMillis()
-                )
-
-                loadProducts()
-                syncWithCloud()
-            }
+                        loadProducts()
+                        syncWithCloud()
+                    }
+                }
+                .show()
         }
 
         // Button sizes

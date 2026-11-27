@@ -137,8 +137,9 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <!-- Scan the expiry date: camera | gallery.
-         Hidden by default. AddProductActivity shows it only for products
-         that came from a barcode scan, and adds right padding to the field. -->
+     Hidden by default. AddProductActivity shows it only for products
+     that came from a barcode scan, and adds right padding to the field. -->
+
 
     <LinearLayout
         android:id="@+id/expiryScanIcons"

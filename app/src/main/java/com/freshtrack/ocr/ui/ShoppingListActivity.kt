@@ -1,7 +1,6 @@
 package com.freshtrack.ocr.ui
 
 import android.app.AlertDialog
-import android.app.DatePickerDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
@@ -25,9 +24,6 @@ import com.freshtrack.ocr.sync.SyncManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 
 class ShoppingListActivity : AppCompatActivity() {
 
@@ -516,54 +512,26 @@ class ShoppingListActivity : AppCompatActivity() {
         return card
     }
 
+    /** Green calendar picker, same look as Add Product. */
     private fun showExpiryDatePicker(
         item: ShoppingItem,
         checkbox: CheckBox
     ) {
-        val today = Calendar.getInstance()
-
-        val picker = DatePickerDialog(
-            this,
-            android.R.style.Theme_DeviceDefault_Light_Dialog_Alert,
-            { _, year, month, dayOfMonth ->
-
-                val selectedDate = Calendar.getInstance().apply {
-                    set(year, month, dayOfMonth)
-                }.time
-
-                val formattedDate = SimpleDateFormat(
-                    "dd MMM yyyy",
-                    Locale.getDefault()
-                ).format(selectedDate)
-
+        ExpiryDatePicker.show(
+            context = this,
+            title = "Expiry date for ${item.itemName}",
+            initialText = null,
+            onPicked = { expiryDate ->
                 transferToInventory(
                     item = item,
-                    expiryDate = formattedDate,
+                    expiryDate = expiryDate,
                     checkbox = checkbox
                 )
             },
-            today.get(Calendar.YEAR),
-            today.get(Calendar.MONTH),
-            today.get(Calendar.DAY_OF_MONTH)
+            onCancelled = {
+                resetCheckbox(checkbox, item.isPurchased)
+            }
         )
-
-        picker.setTitle("Expiry date for ${item.itemName}")
-
-        picker.setOnCancelListener {
-            resetCheckbox(checkbox, item.isPurchased)
-        }
-
-        picker.setOnDismissListener {
-            checkbox.isEnabled = true
-        }
-
-        picker.show()
-
-        picker.getButton(DatePickerDialog.BUTTON_POSITIVE)
-            .setTextColor(getColor(R.color.green_primary))
-
-        picker.getButton(DatePickerDialog.BUTTON_NEGATIVE)
-            .setTextColor(getColor(R.color.green_primary))
     }
 
     private fun transferToInventory(
