@@ -20,10 +20,13 @@ import com.freshtrack.ocr.R
 import com.freshtrack.ocr.data.ChatMessage
 import com.freshtrack.ocr.data.ChatRole
 
-class ChatAdapter : ListAdapter<ChatMessage, ChatAdapter.Holder>(Diff) {
-
+class ChatAdapter(
+    private val onMenuClick: () -> Unit = {}
+) : ListAdapter<ChatMessage, ChatAdapter.Holder>(Diff) {
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val bubble: TextView = view.findViewById(R.id.tvBubble)
+        val column: View = view.findViewById(R.id.bubbleColumn)
+        val menu: TextView = view.findViewById(R.id.tvMenu)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -73,12 +76,20 @@ class ChatAdapter : ListAdapter<ChatMessage, ChatAdapter.Holder>(Diff) {
             if (message.isLoading) Typeface.ITALIC else Typeface.NORMAL
         )
 
-        // Users on the right, assistant on the left.
-        val params = bubble.layoutParams as FrameLayout.LayoutParams
+        val params = holder.column.layoutParams as FrameLayout.LayoutParams
         params.gravity = if (isUser) Gravity.END else Gravity.START
-        bubble.layoutParams = params
+        holder.column.layoutParams = params
 
-        // Long-press to copy.
+        holder.menu.visibility = if (message.showMenu) View.VISIBLE else View.GONE
+        if (message.showMenu) {
+            holder.menu.background = GradientDrawable().apply {
+                cornerRadius = 18f * context.resources.displayMetrics.density
+                setColor(context.getColor(R.color.card_dark))
+                setStroke(dp(context, 1), context.getColor(R.color.border_light))
+            }
+            holder.menu.setOnClickListener { onMenuClick() }
+        }
+
         bubble.setOnLongClickListener {
             if (!message.isLoading) {
                 val clipboard =

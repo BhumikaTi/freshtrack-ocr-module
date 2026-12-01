@@ -3,6 +3,15 @@ package com.freshtrack.ocr.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.freshtrack.ocr.LocalAction
+import com.freshtrack.ocr.UserNames
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import com.freshtrack.ocr.LocalAnswer
+import com.freshtrack.ocr.LocalAsk
+import com.freshtrack.ocr.LocalAssistant
 import com.freshtrack.ocr.data.ChatContent
 import com.freshtrack.ocr.data.ChatMessage
 import com.freshtrack.ocr.data.ChatRepository
@@ -16,17 +25,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Holds the conversation so it survives screen rotation.
- *
- * [history] is what is sent to Gemini and only contains turns that succeeded.
- * [messages] is what the screen shows and also contains error bubbles.
- */
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
-
     private val repository = ChatRepository(
-        productDao = ProductDatabase.getDatabase(application).productDao()
+        productDao = ProductDatabase.getDatabase(application).productDao(),
+        shoppingDao = ProductDatabase.getDatabase(application).shoppingItemDao(),
+        consumptionDao = ProductDatabase.getDatabase(application).consumptionEventDao(),
+        appContext = application.applicationContext
     )
+
+    private var pendingAction: LocalAction? = null
+
+    private var pendingAsk: LocalAsk? = null
 
     private val history = mutableListOf<ChatContent>()
     private var nextId = 0L
@@ -37,10 +46,26 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
-    /** Whether the user's saved products are included in the prompt. */
+    val menuEntries get() = LocalAssistant.MENU
+
+    fun pickMenu(entry: LocalAssistant.MenuEntry) {
+        if (_sending.value) return
+        if (entry.query != null) {
+            send(entry.query, shownAs = entry.label)
+            return
+        }
+
+        pendingAction = null
+        pendingAsk = entry.ask
+        _messages.update {
+            it + ChatMessage(nextId++, ChatRole.USER, entry.label) +
+                    ChatMessage(nextId++, ChatRole.ASSISTANT, entry.prompt.orEmpty())
+        }
+    }
+
     var sharePantry: Boolean = false
 
-    fun send(text: String) {
+    fun send(text: String, shownAs: String = text) {
         val clean = text.trim()
         if (clean.isEmpty() || _sending.value) return
 
@@ -54,36 +79,92 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         _messages.update {
-            it + ChatMessage(nextId++, ChatRole.USER, clean) + loading
+            it + ChatMessage(nextId++, ChatRole.USER, shownAs.trim()) + loading
         }
 
-        history += ChatContent(ROLE_USER, listOf(GeminiPart(clean)))
-
         viewModelScope.launch {
-            when (val result = repository.send(history.toList(), sharePantry)) {
+            val ctx = repository.loadLocalContext()
 
+            val ask = pendingAsk
+            if (ask != null) {
+                pendingAsk = null
+                val answer = LocalAssistant.continueAsk(ask, clean, ctx)
+                if (answer != null) {
+                    finishLocal(loading.id, answer)
+                    return@launch
+                }
+            }
+
+            val action = pendingAction
+            if (action != null) {
+                pendingAction = null
+                if (LocalAssistant.isYes(clean)) {
+                    showText(loading.id, repository.execute(action))
+                    return@launch
+                }
+                if (LocalAssistant.isNo(clean)) {
+                    showText(loading.id, "OK, cancelled. Nothing was changed.")
+                    return@launch
+                }
+            }
+
+            if (LocalAssistant.isMenuRequest(clean)) {
+                replace(loading.id, ChatMessage(loading.id, ChatRole.ASSISTANT, MENU_TEXT, showMenu = true))
+                _sending.value = false
+                return@launch
+            }
+
+            val local = LocalAssistant.reply(clean, ctx)
+            if (local != null && (local.precise || local.action != null || local.ask != null)) {
+                finishLocal(loading.id, local)
+                return@launch
+            }
+
+            history += ChatContent(ROLE_USER, listOf(GeminiPart(clean)))
+            when (val result = repository.send(history.toList(), sharePantry)) {
                 is ChatResult.Reply -> {
                     history += ChatContent(ROLE_MODEL, listOf(GeminiPart(result.text)))
                     replace(loading.id, ChatMessage(loading.id, ChatRole.ASSISTANT, result.text))
                 }
 
                 is ChatResult.Failure -> {
-                    // Drop the unanswered question so the next request still alternates user/model.
                     history.removeAt(history.lastIndex)
-                    replace(
-                        loading.id,
-                        ChatMessage(loading.id, ChatRole.ASSISTANT, result.message, isError = true)
-                    )
+                    if (local != null) {
+                        showText(loading.id, LocalAssistant.FALLBACK_NOTE + local.text)
+                    } else if (result.offline) {
+                        replace(
+                            loading.id,
+                            ChatMessage(loading.id, ChatRole.ASSISTANT, OFFLINE_TEXT, showMenu = true)
+                        )
+                        _sending.value = false
+                    } else {
+                        replace(
+                            loading.id,
+                            ChatMessage(loading.id, ChatRole.ASSISTANT, result.message, isError = true)
+                        )
+                    }
                 }
             }
-
             _sending.value = false
         }
+    }
+
+    private fun finishLocal(id: Long, answer: LocalAnswer) {
+        pendingAction = answer.action
+        pendingAsk = answer.ask
+        showText(id, answer.text)
+    }
+
+    private fun showText(id: Long, text: String) {
+        replace(id, ChatMessage(id, ChatRole.ASSISTANT, text))
+        _sending.value = false
     }
 
     fun newChat() {
         if (_sending.value) return
         history.clear()
+        pendingAction = null
+        pendingAsk = null
         _messages.value = listOf(welcomeMessage())
     }
 
@@ -91,14 +172,44 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _messages.update { list -> list.map { if (it.id == id) replacement else it } }
     }
 
-    private fun welcomeMessage() = ChatMessage(
-        id = nextId++,
-        role = ChatRole.ASSISTANT,
-        text = "Hi! I'm FreshTrack Assistant. Ask me what's expiring soon, how to store " +
-                "something, or what to cook with what you have."
-    )
+    private fun welcomeMessage(): ChatMessage {
+        val name = userFirstName()
+        val hi = if (name != null) "Hi, $name!" else "Hi!"
+        val offline = !AiScanSettings.isOnline(getApplication<Application>())
+
+        return if (offline) {
+            ChatMessage(
+                id = nextId++,
+                role = ChatRole.ASSISTANT,
+                text = "$hi I'm FreshTrack AI \uD83C\uDF3F\n" +
+                        "You're offline right now, but I can still help with your saved items. " +
+                        "Tap View Menu to choose what to do. For recipes and tips, connect to the internet.",
+                showMenu = true
+            )
+        } else {
+            ChatMessage(
+                id = nextId++,
+                role = ChatRole.ASSISTANT,
+                text = "$hi I'm FreshTrack AI \uD83C\uDF3F\n" +
+                        "I help you track expiry dates, waste less food and plan meals. " +
+                        "Ask me anything, or tell me to add something to your lists."
+            )
+        }
+    }
+
+    private fun userFirstName(): String? = try {
+        val user = SupabaseClientProvider.client.auth.currentUserOrNull()
+        val saved = user?.userMetadata?.get("name")?.jsonPrimitive?.contentOrNull
+        UserNames.firstName(saved, user?.email)
+    } catch (e: Exception) {
+        null
+    }
 
     private companion object {
+        const val MENU_TEXT = "Here's what I can do. Tap View Menu and pick one."
+        const val OFFLINE_TEXT = "You're not connected to the internet, so I can't answer that one. " +
+                "I can still help with your saved items. Tap View Menu to choose, " +
+                "or connect to the internet for recipes and tips."
         const val ROLE_USER = "user"
         const val ROLE_MODEL = "model"
     }

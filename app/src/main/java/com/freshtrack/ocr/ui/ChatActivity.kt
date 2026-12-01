@@ -24,9 +24,8 @@ import com.google.android.material.switchmaterial.SwitchMaterial
 import kotlinx.coroutines.launch
 
 class ChatActivity : AppCompatActivity() {
-
     private val viewModel: ChatViewModel by viewModels()
-    private val adapter = ChatAdapter()
+    private val adapter = ChatAdapter(onMenuClick = { showMenu() })
 
     private lateinit var rvMessages: RecyclerView
     private lateinit var etMessage: EditText
@@ -36,13 +35,14 @@ class ChatActivity : AppCompatActivity() {
     private val suggestions = listOf(
         "What's expiring soon?",
         "Suggest a recipe from my items",
-        "How do I store fresh herbs?"
+        "Add milk to my shopping list",
+        "Add curd to my products",
+        "How much did I waste?"
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Draw behind the system bars and handle the keyboard ourselves.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_chat)
 
@@ -75,6 +75,18 @@ class ChatActivity : AppCompatActivity() {
 
         buildSuggestionChips()
         observeViewModel()
+    }
+
+    private fun showMenu() {
+        if (viewModel.sending.value) return
+        val entries = viewModel.menuEntries
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle("What would you like to do?")
+            .setItems(entries.map { it.label }.toTypedArray()) { _, which ->
+                viewModel.pickMenu(entries[which])
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun sendCurrentText() {
@@ -119,14 +131,12 @@ class ChatActivity : AppCompatActivity() {
     private fun observeViewModel() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-
                 launch {
                     viewModel.messages.collect { messages ->
                         adapter.submitList(messages) {
                             rvMessages.scrollToPosition(messages.lastIndex)
                         }
 
-                        // Suggestions are only useful before the first question.
                         chipScroll.visibility =
                             if (messages.size > 1) View.GONE else View.VISIBLE
                     }

@@ -2,7 +2,6 @@ package com.freshtrack.ocr.data
 
 import com.google.gson.annotations.SerializedName
 
-
 data class ChatContent(
     val role: String,
     val parts: List<GeminiPart>
@@ -22,7 +21,6 @@ data class ChatRequest(
     val generationConfig: ChatGenerationConfig = ChatGenerationConfig()
 )
 
-/** What the chat screen shows. */
 enum class ChatRole { USER, ASSISTANT }
 
 data class ChatMessage(
@@ -30,5 +28,7 @@ data class ChatMessage(
     val role: ChatRole,
     val text: String,
     val isLoading: Boolean = false,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+
+    val showMenu: Boolean = false
 )

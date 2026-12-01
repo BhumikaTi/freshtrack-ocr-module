@@ -44,7 +44,7 @@ object GuestSession {
         val guestId = CurrentUserProvider.GUEST_USER_ID
         val now = System.currentTimeMillis()
 
-        val now = System.currentTimeMillis()
+
 
         database.productDao().moveGuestProducts(
             newUserId = userId,

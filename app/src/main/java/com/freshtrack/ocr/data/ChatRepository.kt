@@ -2,7 +2,14 @@ package com.freshtrack.ocr.data
 
 import android.util.Log
 import com.freshtrack.ocr.BuildConfig
+import android.content.Context
+import com.freshtrack.ocr.LocalAction
+import com.freshtrack.ocr.LocalContext
+import com.freshtrack.ocr.StockRules
 import com.freshtrack.ocr.UseFirstSelector
+import com.freshtrack.ocr.WasteStats
+import com.freshtrack.ocr.sync.SyncWorker
+import java.time.YearMonth
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,20 +22,117 @@ import java.util.Locale
 
 sealed class ChatResult {
     data class Reply(val text: String) : ChatResult()
-    data class Failure(val message: String) : ChatResult()
+    data class Failure(val message: String, val offline: Boolean = false) : ChatResult()
 }
 
 class ChatRepository(
     private val productDao: ProductDao,
+    private val shoppingDao: ShoppingItemDao,
+    private val consumptionDao: ConsumptionEventDao,
+    private val appContext: Context,
     private val service: GeminiService = GeminiClient.service,
     private val apiKey: String = GeminiClient.credential
 ) {
+    suspend fun loadLocalContext(): LocalContext = withContext(Dispatchers.IO) {
+        val userId = CurrentUserProvider.getUserId()
+            ?: return@withContext LocalContext(products = emptyList())
+
+        val products = productDao.getAllProducts(userId)
+        val shopping = shoppingDao.getAllItems(userId)
+            .filter { !it.isPurchased }
+            .map { it.itemName }
+        val month = try {
+            WasteStats.forMonth(
+                YearMonth.now(),
+                productDao.getAllProductsIncludingDeleted(userId),
+                consumptionDao.getAllEvents(userId)
+            )
+        } catch (e: Exception) {
+            null
+        }
+        LocalContext(products = products, month = month, shoppingItems = shopping)
+    }
+
+    suspend fun execute(action: LocalAction): String = withContext(Dispatchers.IO) {
+        val userId = CurrentUserProvider.getUserId()
+            ?: return@withContext "Please log in or continue as a guest first."
+
+        try {
+            val now = System.currentTimeMillis()
+            val message = when (action) {
+                is LocalAction.AddToShopping -> {
+                    shoppingDao.insertItem(
+                        ShoppingItem(
+                            itemName = action.name,
+                            quantity = action.quantity,
+                            userId = userId,
+                            updatedAt = now
+                        )
+                    )
+                    "Added \"${action.name}\" to your shopping list."
+                }
+
+                is LocalAction.AddProduct -> {
+                    productDao.insertProduct(
+                        Product(
+                            productName = action.name,
+                            expiryDate = action.expiryDate,
+                            rawOcrText = "",
+                            category = action.category,
+                            location = action.location,
+                            userId = userId,
+                            quantity = action.quantity.toDouble(),
+                            updatedAt = now
+                        )
+                    )
+                    "Added \"${action.name}\" to your products, expiring ${action.expiryDate}."
+                }
+
+                is LocalAction.MarkUsed -> {
+                    val product = productDao.getProductBySyncId(action.productSyncId)
+                    if (product == null || product.deletedAt != null) {
+                        return@withContext "I couldn't find that product any more."
+                    }
+                    val result = StockRules.consume(product.quantity)
+                    if (result.consumed <= 0.0) return@withContext "Nothing left to use."
+
+                    productDao.updateProduct(
+                        product.copy(
+                            quantity = result.remaining,
+                            deletedAt = if (result.usedUp) now else null,
+                            updatedAt = now
+                        )
+                    )
+                    consumptionDao.insertEvent(
+                        ConsumptionEvent(
+                            productSyncId = product.syncId,
+                            userId = userId,
+                            quantity = result.consumed,
+                            quantityUnit = product.quantityUnit,
+                            consumedAt = now
+                        )
+                    )
+                    if (result.usedUp) "\"${action.productName}\" used up."
+                    else "Used one \"${action.productName}\"."
+                }
+            }
+
+            if (userId != CurrentUserProvider.GUEST_USER_ID) {
+                SyncWorker.enqueueOneTimeSync(appContext)
+            }
+            message
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "execute failed", e)
+            "Sorry, I couldn't save that. Please try again."
+        }
+    }
 
     suspend fun send(
         history: List<ChatContent>,
         sharePantry: Boolean
     ): ChatResult = withContext(Dispatchers.IO) {
-
         if (apiKey.isBlank()) {
             return@withContext ChatResult.Failure(
                 "The chatbot isn't set up in this build. " +
@@ -36,7 +140,6 @@ class ChatRepository(
             )
         }
 
-        // Gemini expects the conversation to start with a user turn.
         val turns = history.takeLast(MAX_TURNS)
             .dropWhile { it.role != ROLE_USER }
 
@@ -52,7 +155,6 @@ class ChatRepository(
                 contents = turns
             )
 
-            // Retry the main model once, then try the backup model.
             var usedModel = MODEL
             var response = service.chat(usedModel, request)
 
@@ -100,13 +202,13 @@ class ChatRepository(
             } else {
                 ChatResult.Reply(cleanFormatting(text))
             }
-
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
             Log.e(TAG, "chat network failure", e)
             ChatResult.Failure(
-                "No internet connection. Check your network and try again."
+                "No internet connection. Check your network and try again.",
+                offline = true
             )
         } catch (e: Exception) {
             Log.e(TAG, "chat unexpected failure", e)
@@ -119,7 +221,6 @@ class ChatRepository(
     private suspend fun buildSystemInstruction(
         sharePantry: Boolean
     ): ChatSystemInstruction {
-
         val today = LocalDate.now()
             .format(
                 DateTimeFormatter.ofPattern(
@@ -194,12 +295,7 @@ class ChatRepository(
         )
     }
 
-    /**
-     * A short, already-sorted summary so the model does not have to work out dates itself:
-     * the food to use first, and anything that has already expired.
-     */
     private fun useFirstSection(products: List<Product>): String {
-
         val result = UseFirstSelector.select(products)
         val out = StringBuilder()
 
@@ -229,7 +325,6 @@ class ChatRepository(
         return out.toString()
     }
 
-    /** The model sometimes ignores "no markdown", so tidy common cases. */
     private fun cleanFormatting(text: String): String =
         text
             .replace("**", "")
@@ -280,13 +375,10 @@ class ChatRepository(
 
         private const val ROLE_USER = "user"
 
-        /** How many past messages are sent each time. */
         private const val MAX_TURNS = 20
 
-        /** How many saved products are included in the prompt. */
         private const val MAX_PRODUCTS = 60
 
-        /** How many "use first" and "expired" lines are added to the prompt. */
         private const val MAX_USE_FIRST = 10
     }
 }

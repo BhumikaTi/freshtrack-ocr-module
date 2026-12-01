@@ -463,7 +463,15 @@ class MainActivity : AppCompatActivity() {
             buttonText = "Used",
             onButton = {
                 markUsed(item.product)
-            }
+            },
+            onCardClick = { openDetails(item.product) }
+        )
+    }
+
+    private fun openDetails(product: Product) {
+        startActivity(
+            Intent(this, ProductDetailsActivity::class.java)
+                .putExtra("productId", product.id)
         )
     }
 
@@ -480,7 +488,8 @@ class MainActivity : AppCompatActivity() {
             buttonText = "Remove",
             onButton = {
                 removeProduct(item.product, "\"${item.product.productName}\" removed")
-            }
+            },
+            onCardClick = { openDetails(item.product) }
         )
     }
 
@@ -489,7 +498,8 @@ class MainActivity : AppCompatActivity() {
         subtitle: String,
         subtitleColor: Int,
         buttonText: String,
-        onButton: () -> Unit
+        onButton: () -> Unit,
+        onCardClick: (() -> Unit)? = null
     ): MaterialCardView {
 
         val card = MaterialCardView(this).apply {
@@ -554,6 +564,10 @@ class MainActivity : AppCompatActivity() {
             minimumWidth = 0
             setTextColor(getColor(R.color.green_primary))
             setOnClickListener { onButton() }
+        }
+
+        if (onCardClick != null) {
+            card.setOnClickListener { onCardClick() }
         }
 
         row.addView(texts)
