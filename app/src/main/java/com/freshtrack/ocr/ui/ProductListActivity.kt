@@ -2,8 +2,8 @@ package com.freshtrack.ocr.ui
 
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
@@ -11,12 +11,14 @@ import android.widget.AutoCompleteTextView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
+import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
 import com.freshtrack.ocr.sync.SyncManager
@@ -25,10 +27,6 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 class ProductListActivity : AppCompatActivity() {
 
@@ -41,67 +39,39 @@ class ProductListActivity : AppCompatActivity() {
 
     private var allProducts: List<Product> = emptyList()
     private var searchQuery = ""
+
+    // "All" or a main category such as "Food".
     private var selectedCategory = "All"
 
-    private val filterCategories = listOf(
-        "All",
-        "Fruits & Vegetables",
-        "Dairy",
-        "Meat & Seafood",
-        "Bakery",
-        "Beverages",
-        "Snacks",
-        "Pantry",
-        "Personal Care",
-        "Cleaning Supplies",
-        "Pet Supplies",
-        "Cosmetics",
-        "Medicines",
-        "Other"
-    )
+    private val filterCategories by lazy {
+        listOf("All") + ProductCategories.mains()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.activity_product_list)
 
-        productListContainer =
-            findViewById(R.id.productListContainer)
+        productListContainer = findViewById(R.id.productListContainer)
+        etSearchProducts = findViewById(R.id.etSearchProducts)
+        actvFilterCategory = findViewById(R.id.activeFilterCategory)
 
-        etSearchProducts =
-            findViewById(R.id.etSearchProducts)
-
-        actvFilterCategory =
-            findViewById(R.id.activeFilterCategory)
-
-        val database =
-            ProductDatabase.getDatabase(this)
-
+        val database = ProductDatabase.getDatabase(this)
         productDao = database.productDao()
 
         setupCategoryFilter()
         setupSearch()
 
-        findViewById<MaterialButton>(
-            R.id.btnBack
-        ).setOnClickListener {
+        findViewById<MaterialButton>(R.id.btnBack).setOnClickListener {
             finish()
         }
 
-        findViewById<MaterialButton>(
-            R.id.btnAddProduct
-        ).setOnClickListener {
-            startActivity(
-                Intent(
-                    this,
-                    AddProductActivity::class.java
-                )
-            )
+        findViewById<MaterialButton>(R.id.btnAddProduct).setOnClickListener {
+            startActivity(Intent(this, AddProductActivity::class.java))
         }
     }
 
     private fun setupCategoryFilter() {
-
         val adapter = ArrayAdapter(
             this,
             R.layout.item_category_dropdown,
@@ -111,19 +81,15 @@ class ProductListActivity : AppCompatActivity() {
         actvFilterCategory.setAdapter(adapter)
         actvFilterCategory.setText("All", false)
 
-        actvFilterCategory.setOnItemClickListener {
-                _, _, position, _ ->
-
+        actvFilterCategory.setOnItemClickListener { _, _, position, _ ->
             selectedCategory = filterCategories[position]
-
             applySearchAndFilter()
         }
     }
 
     private fun setupSearch() {
-
         etSearchProducts.addTextChangedListener(
-            object : android.text.TextWatcher {
+            object : TextWatcher {
 
                 override fun beforeTextChanged(
                     s: CharSequence?,
@@ -142,9 +108,7 @@ class ProductListActivity : AppCompatActivity() {
                     applySearchAndFilter()
                 }
 
-                override fun afterTextChanged(
-                    s: android.text.Editable?
-                ) {}
+                override fun afterTextChanged(s: android.text.Editable?) {}
             }
         )
     }
@@ -171,11 +135,9 @@ class ProductListActivity : AppCompatActivity() {
     }
 
     private fun loadProducts() {
-
         loadJob?.cancel()
 
         loadJob = lifecycleScope.launch {
-
             val userId = CurrentUserProvider.getUserId()
                 ?: return@launch
 
@@ -186,7 +148,6 @@ class ProductListActivity : AppCompatActivity() {
     }
 
     private fun applySearchAndFilter() {
-
         productListContainer.removeAllViews()
 
         if (allProducts.isEmpty()) {
@@ -196,18 +157,15 @@ class ProductListActivity : AppCompatActivity() {
 
         val filteredProducts = allProducts.filter { product ->
 
-            val matchesSearch =
-                product.productName.contains(
-                    searchQuery,
-                    ignoreCase = true
-                )
+            val matchesSearch = product.productName.contains(
+                searchQuery,
+                ignoreCase = true
+            )
 
+            // Filter by main category, so "Food" includes Food > Dairy, Food > Bakery, etc.
             val matchesCategory =
                 selectedCategory == "All" ||
-                        product.category.equals(
-                            selectedCategory,
-                            ignoreCase = true
-                        )
+                        ProductCategories.main(product.category) == selectedCategory
 
             matchesSearch && matchesCategory
         }
@@ -218,9 +176,7 @@ class ProductListActivity : AppCompatActivity() {
         }
 
         val sortedProducts = filteredProducts.sortedBy {
-            getExpirySortKey(
-                getExpiryStatus(it.expiryDate)
-            )
+            getExpirySortKey(ExpiryStatus.statusOf(it.expiryDate))
         }
 
         for (product in sortedProducts) {
@@ -229,20 +185,13 @@ class ProductListActivity : AppCompatActivity() {
     }
 
     private fun getExpirySortKey(status: String): Long {
-
         return when {
+            status == "Expired" -> Long.MIN_VALUE
 
-            status == "Expired" -> {
-                Long.MIN_VALUE
-            }
-
-            status == "Expires today" -> {
-                0L
-            }
+            status == "Expires today" -> 0L
 
             status.startsWith("Expires soon") ||
                     status.startsWith("Fresh") -> {
-
                 Regex("\\d+")
                     .find(status)
                     ?.value
@@ -250,177 +199,99 @@ class ProductListActivity : AppCompatActivity() {
                     ?: Long.MAX_VALUE
             }
 
-            else -> {
-                Long.MAX_VALUE
-            }
+            else -> Long.MAX_VALUE
         }
     }
 
     private fun showEmptyMessage() {
-
         val emptyText = TextView(this)
 
-        emptyText.text =
-            getString(R.string.products_empty)
-
+        emptyText.text = getString(R.string.products_empty)
         emptyText.textSize = 14f
         emptyText.gravity = Gravity.CENTER
-
-        emptyText.setTextColor(
-            getColor(R.color.text_secondary)
-        )
-
-        emptyText.setPadding(
-            0,
-            dp(12),
-            0,
-            dp(12)
-        )
+        emptyText.setTextColor(getColor(R.color.text_secondary))
+        emptyText.setPadding(0, dp(12), 0, dp(12))
 
         productListContainer.addView(emptyText)
     }
 
     private fun showNoResultsMessage() {
-
         val emptyText = TextView(this)
 
-        emptyText.text =
-            "No matching products found."
-
+        emptyText.text = "No matching products found."
         emptyText.textSize = 14f
         emptyText.gravity = Gravity.CENTER
-
-        emptyText.setTextColor(
-            getColor(R.color.text_secondary)
-        )
-
-        emptyText.setPadding(
-            0,
-            dp(20),
-            0,
-            dp(20)
-        )
+        emptyText.setTextColor(getColor(R.color.text_secondary))
+        emptyText.setPadding(0, dp(20), 0, dp(20))
 
         productListContainer.addView(emptyText)
     }
 
     private fun createProductCard(product: Product) {
-
         val card = MaterialCardView(this)
 
-        card.setCardBackgroundColor(
-            getColor(R.color.card_dark)
-        )
-
+        card.setCardBackgroundColor(getColor(R.color.card_dark))
         card.radius = dp(12).toFloat()
         card.strokeWidth = dp(1)
-
-        card.strokeColor =
-            getColor(R.color.border_light)
+        card.strokeColor = getColor(R.color.border_light)
 
         val cardLayout = LinearLayout(this)
-
-        cardLayout.orientation =
-            LinearLayout.VERTICAL
-
-        cardLayout.setPadding(
-            dp(12),
-            dp(9),
-            dp(12),
-            dp(9)
-        )
+        cardLayout.orientation = LinearLayout.VERTICAL
+        cardLayout.setPadding(dp(12), dp(9), dp(12), dp(9))
 
         // Product name
-
         val nameText = TextView(this)
-
         nameText.text = product.productName
         nameText.textSize = 17f
+        nameText.setTextColor(getColor(R.color.text_primary))
 
-        nameText.setTextColor(
-            getColor(R.color.text_primary)
-        )
-
-        // Category
-
+        // Category: "Food · Dairy"
         val categoryText = TextView(this)
-
-        categoryText.text = product.category
+        categoryText.text = ProductCategories.label(product.category)
         categoryText.textSize = 12f
-
-        categoryText.setTextColor(
-            getColor(R.color.text_secondary)
-        )
+        categoryText.setTextColor(getColor(R.color.text_secondary))
 
         val categoryParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-
         categoryParams.topMargin = dp(2)
 
         // Expiry date
-
         val expiryText = TextView(this)
-
-        expiryText.text = getString(
-            R.string.expires_label,
-            product.expiryDate
-        )
-
+        expiryText.text = getString(R.string.expires_label, product.expiryDate)
         expiryText.textSize = 13f
-
-        expiryText.setTextColor(
-            getColor(R.color.text_secondary)
-        )
+        expiryText.setTextColor(getColor(R.color.text_secondary))
 
         val expiryParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-
         expiryParams.topMargin = dp(2)
 
         // Expiry status
-
-        val status = getExpiryStatus(
-            product.expiryDate
-        )
+        val status = ExpiryStatus.statusOf(product.expiryDate)
 
         val statusText = TextView(this)
-
         statusText.text = status
         statusText.textSize = 12f
 
         when {
-
             status.startsWith("Expired") ||
                     status.startsWith("Expires today") -> {
-
-                statusText.setTextColor(
-                    getColor(R.color.error_bright)
-                )
+                statusText.setTextColor(getColor(R.color.error_bright))
             }
 
             status.startsWith("Expires soon") -> {
-
-                statusText.setTextColor(
-                    getColor(R.color.warning_amber)
-                )
+                statusText.setTextColor(getColor(R.color.warning_amber))
             }
 
             status.startsWith("Fresh") -> {
-
-                statusText.setTextColor(
-                    getColor(R.color.green_primary)
-                )
+                statusText.setTextColor(getColor(R.color.green_primary))
             }
 
             else -> {
-
-                statusText.setTextColor(
-                    getColor(R.color.text_secondary)
-                )
+                statusText.setTextColor(getColor(R.color.text_secondary))
             }
         }
 
@@ -428,125 +299,62 @@ class ProductListActivity : AppCompatActivity() {
             LinearLayout.LayoutParams.WRAP_CONTENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
-
         statusParams.topMargin = dp(1)
 
         // Button layout
-
         val buttonLayout = LinearLayout(this)
-
-        buttonLayout.orientation =
-            LinearLayout.HORIZONTAL
-
-        buttonLayout.gravity =
-            Gravity.CENTER_VERTICAL
+        buttonLayout.orientation = LinearLayout.HORIZONTAL
+        buttonLayout.gravity = Gravity.CENTER_VERTICAL
 
         // Edit button
-
         val editButton = MaterialButton(this)
-
-        editButton.text =
-            getString(R.string.button_edit)
-
+        editButton.text = getString(R.string.button_edit)
         editButton.textSize = 11f
         editButton.gravity = Gravity.CENTER
-
-        editButton.setTextColor(
-            getColor(R.color.green_primary)
-        )
-
-        editButton.backgroundTintList =
-            ColorStateList.valueOf(Color.WHITE)
-
-        editButton.strokeColor =
-            ColorStateList.valueOf(
-                getColor(R.color.border_light)
-            )
-
+        editButton.setTextColor(getColor(R.color.green_primary))
+        editButton.backgroundTintList = ColorStateList.valueOf(getColor(R.color.card_dark))
+        editButton.strokeColor = ColorStateList.valueOf(getColor(R.color.border_light))
         editButton.minHeight = 0
         editButton.minWidth = 0
         editButton.insetTop = 0
         editButton.insetBottom = 0
-
         editButton.setPadding(0, 0, 0, 0)
         editButton.strokeWidth = dp(1)
         editButton.cornerRadius = dp(9)
 
         // Delete button
-
         val deleteButton = MaterialButton(this)
-
-        deleteButton.text =
-            getString(R.string.button_delete)
-
+        deleteButton.text = getString(R.string.button_delete)
         deleteButton.textSize = 11f
         deleteButton.gravity = Gravity.CENTER
-
-        deleteButton.setTextColor(
-            getColor(R.color.green_primary)
-        )
-
-        deleteButton.backgroundTintList =
-            ColorStateList.valueOf(Color.WHITE)
-
-        deleteButton.strokeColor =
-            ColorStateList.valueOf(
-                getColor(R.color.border_light)
-            )
-
+        deleteButton.setTextColor(getColor(R.color.green_primary))
+        deleteButton.backgroundTintList = ColorStateList.valueOf(getColor(R.color.card_dark))
+        deleteButton.strokeColor = ColorStateList.valueOf(getColor(R.color.border_light))
         deleteButton.minHeight = 0
         deleteButton.minWidth = 0
         deleteButton.insetTop = 0
         deleteButton.insetBottom = 0
-
         deleteButton.setPadding(0, 0, 0, 0)
         deleteButton.strokeWidth = dp(1)
         deleteButton.cornerRadius = dp(9)
 
         // Edit click
-
         editButton.setOnClickListener {
+            val intent = Intent(this, AddProductActivity::class.java)
 
-            val intent = Intent(
-                this,
-                AddProductActivity::class.java
-            )
-
-            intent.putExtra(
-                "productId",
-                product.id
-            )
-
-            intent.putExtra(
-                "productName",
-                product.productName
-            )
-
-            intent.putExtra(
-                "expiryDate",
-                product.expiryDate
-            )
-
-            intent.putExtra(
-                "category",
-                product.category
-            )
-
-            intent.putExtra(
-                "location",
-                product.location
-            )
-            intent.putExtra(
-                "barcode",
-                product.barcode
-            )
+            intent.putExtra("productId", product.id)
+            intent.putExtra("productName", product.productName)
+            intent.putExtra("expiryDate", product.expiryDate)
+            intent.putExtra("category", product.category)
+            intent.putExtra("location", product.location)
+            intent.putExtra("barcode", product.barcode)
 
             startActivity(intent)
         }
 
         // Delete click: ask first, then soft delete so cloud syncs the deletion
         deleteButton.setOnClickListener {
-            androidx.appcompat.app.AlertDialog.Builder(this)
+            AlertDialog.Builder(this)
                 .setTitle("Delete product?")
                 .setMessage("Remove ${product.productName} from your products?")
                 .setNegativeButton("Cancel", null)
@@ -569,45 +377,16 @@ class ProductListActivity : AppCompatActivity() {
         }
 
         // Button sizes
+        val editParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+        editParams.setMargins(0, dp(5), dp(4), 0)
 
-        val editParams = LinearLayout.LayoutParams(
-            0,
-            dp(34),
-            1f
-        )
+        val deleteParams = LinearLayout.LayoutParams(0, dp(34), 1f)
+        deleteParams.setMargins(dp(4), dp(5), 0, 0)
 
-        editParams.setMargins(
-            0,
-            dp(5),
-            dp(4),
-            0
-        )
-
-        val deleteParams = LinearLayout.LayoutParams(
-            0,
-            dp(34),
-            1f
-        )
-
-        deleteParams.setMargins(
-            dp(4),
-            dp(5),
-            0,
-            0
-        )
-
-        buttonLayout.addView(
-            editButton,
-            editParams
-        )
-
-        buttonLayout.addView(
-            deleteButton,
-            deleteParams
-        )
+        buttonLayout.addView(editButton, editParams)
+        buttonLayout.addView(deleteButton, deleteParams)
 
         // Left: text. Right: product photo (only when this item has one).
-
         val textColumn = LinearLayout(this)
         textColumn.orientation = LinearLayout.VERTICAL
 
@@ -625,6 +404,7 @@ class ProductListActivity : AppCompatActivity() {
             qtyText.setTextColor(getColor(R.color.text_secondary))
             textColumn.addView(qtyText, expiryParams)
         }
+
         textColumn.addView(statusText, statusParams)
 
         val topRow = LinearLayout(this)
@@ -643,17 +423,12 @@ class ProductListActivity : AppCompatActivity() {
         val savedImageUrl = product.imageUrl
 
         if (!savedImageUrl.isNullOrBlank()) {
-
             val productImage = ImageView(this)
 
             productImage.scaleType = ImageView.ScaleType.FIT_CENTER
             productImage.contentDescription = product.productName
 
-            val imageParams = LinearLayout.LayoutParams(
-                dp(72),
-                dp(72)
-            )
-
+            val imageParams = LinearLayout.LayoutParams(dp(72), dp(72))
             imageParams.marginStart = dp(10)
 
             topRow.addView(productImage, imageParams)
@@ -671,194 +446,27 @@ class ProductListActivity : AppCompatActivity() {
         card.addView(cardLayout)
 
         card.setOnClickListener {
-
-            val intent = Intent(
-                this,
-                ProductDetailsActivity::class.java
-            )
-
-            intent.putExtra(
-                "productId",
-                product.id
-            )
-
+            val intent = Intent(this, ProductDetailsActivity::class.java)
+            intent.putExtra("productId", product.id)
             startActivity(intent)
         }
 
         // Card spacing
-
         val cardParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
         )
+        cardParams.setMargins(0, 0, 0, dp(7))
 
-        cardParams.setMargins(
-            0,
-            0,
-            0,
-            dp(7)
-        )
-
-        productListContainer.addView(
-            card,
-            cardParams
-        )
+        productListContainer.addView(card, cardParams)
     }
-
-    // Expiry status
-
-    private fun getExpiryStatus(
-        expiryDate: String
-    ): String {
-
-        return try {
-
-            val date = expiryDate.trim()
-
-            val formats = listOf(
-                "dd/MM/yyyy",
-                "d/M/yyyy",
-                "dd MMMM yyyy",
-                "d MMMM yyyy",
-                "dd MMM yyyy",
-                "d MMM yyyy",
-                "MM/yyyy",
-                "M/yyyy",
-                "MMM yyyy",
-                "MMMM yyyy",
-                "MMM/yyyy",
-                "MMMM/yyyy",
-                "MMM yy",
-                "MMMM yy",
-                "MM/yy",
-                "M/yy"
-            )
-
-            var expiryCalendar: Calendar? = null
-
-            for (format in formats) {
-
-                val formatter =
-                    SimpleDateFormat(
-                        format,
-                        Locale.ENGLISH
-                    )
-
-                formatter.isLenient = false
-
-                val parsedDate: Date? =
-                    try {
-                        formatter.parse(date)
-                    } catch (e: Exception) {
-                        null
-                    }
-
-                if (parsedDate != null) {
-
-                    val calendar =
-                        Calendar.getInstance()
-
-                    calendar.time = parsedDate
-
-                    // Month-only formats use the last day
-                    // of the month as the expiry date.
-
-                    if (
-                        format == "MM/yyyy" ||
-                        format == "M/yyyy" ||
-                        format == "MMM yyyy" ||
-                        format == "MMMM yyyy" ||
-                        format == "MMM/yyyy" ||
-                        format == "MMMM/yyyy" ||
-                        format == "MMM yy" ||
-                        format == "MMMM yy" ||
-                        format == "MM/yy" ||
-                        format == "M/yy"
-                    ) {
-
-                        calendar.set(
-                            Calendar.DAY_OF_MONTH,
-                            calendar.getActualMaximum(
-                                Calendar.DAY_OF_MONTH
-                            )
-                        )
-                    }
-
-                    expiryCalendar = calendar
-                    break
-                }
-            }
-
-            if (expiryCalendar == null) {
-                return "Status unavailable"
-            }
-
-            val today = Calendar.getInstance()
-
-            today.set(
-                Calendar.HOUR_OF_DAY,
-                0
-            )
-
-            today.set(Calendar.MINUTE, 0)
-            today.set(Calendar.SECOND, 0)
-            today.set(Calendar.MILLISECOND, 0)
-
-            expiryCalendar.set(
-                Calendar.HOUR_OF_DAY,
-                0
-            )
-
-            expiryCalendar.set(Calendar.MINUTE, 0)
-            expiryCalendar.set(Calendar.SECOND, 0)
-            expiryCalendar.set(Calendar.MILLISECOND, 0)
-
-            val difference =
-                expiryCalendar.timeInMillis -
-                        today.timeInMillis
-
-            val daysLeft =
-                difference / (1000 * 60 * 60 * 24)
-
-            when {
-
-                daysLeft < 0L -> {
-                    "Expired"
-                }
-
-                daysLeft == 0L -> {
-                    "Expires today"
-                }
-
-                daysLeft <= 7L -> {
-                    "Expires soon — $daysLeft days left"
-                }
-
-                else -> {
-                    "Fresh — $daysLeft days left"
-                }
-            }
-
-        } catch (e: Exception) {
-
-            "Status unavailable"
-        }
-    }
-
-    // DP helper
 
     private fun dp(value: Int): Int {
-
-        return (
-                value *
-                        resources.displayMetrics.density
-                ).toInt()
+        return (value * resources.displayMetrics.density).toInt()
     }
 
     override fun onDestroy() {
-
         loadJob?.cancel()
-
         super.onDestroy()
     }
 }

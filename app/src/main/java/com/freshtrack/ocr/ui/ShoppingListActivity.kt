@@ -2,7 +2,6 @@ package com.freshtrack.ocr.ui
 
 import android.app.AlertDialog
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -144,10 +143,10 @@ class ShoppingListActivity : AppCompatActivity() {
                 button.backgroundTintList = ColorStateList.valueOf(
                     getColor(R.color.green_primary)
                 )
-                button.setTextColor(Color.WHITE)
+                button.setTextColor(getColor(R.color.on_primary))
             } else {
                 button.backgroundTintList = ColorStateList.valueOf(
-                    Color.WHITE
+                    getColor(R.color.card_dark)
                 )
                 button.setTextColor(
                     getColor(R.color.green_primary)
@@ -209,7 +208,7 @@ class ShoppingListActivity : AppCompatActivity() {
 
         dialog.setOnShowListener {
             dialog.window?.setBackgroundDrawableResource(
-                android.R.color.white
+                R.color.card_dark
             )
 
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
@@ -326,7 +325,7 @@ class ShoppingListActivity : AppCompatActivity() {
 
             setCardBackgroundColor(
                 if (item.isPurchased) {
-                    Color.rgb(235, 242, 235)
+                    getColor(R.color.purchased_background)
                 } else {
                     getColor(R.color.card_dark)
                 }
@@ -352,7 +351,7 @@ class ShoppingListActivity : AppCompatActivity() {
                 ),
                 intArrayOf(
                     getColor(R.color.green_primary),
-                    Color.DKGRAY
+                    getColor(R.color.text_secondary)
                 )
             )
 

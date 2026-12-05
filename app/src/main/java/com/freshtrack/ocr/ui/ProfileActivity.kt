@@ -1,0 +1,379 @@
+package com.freshtrack.ocr.ui
+
+import android.Manifest
+import android.app.TimePickerDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.View
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.freshtrack.ocr.BuildConfig
+import com.freshtrack.ocr.AppTheme
+import com.freshtrack.ocr.R
+import com.freshtrack.ocr.ReminderSettings
+import com.freshtrack.ocr.auth.CurrentUserProvider
+import com.freshtrack.ocr.auth.GuestSession
+import com.freshtrack.ocr.auth.SupabaseAuthRepository
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import io.github.jan.supabase.auth.auth
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.put
+import java.util.Locale
+
+class ProfileActivity : AppCompatActivity() {
+    private var accountId: String? = null
+    private var profileName = ""
+    private var isGuest = false
+
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) showNotificationSettings()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        setContentView(R.layout.activity_profile)
+        setupInsets()
+        setupNavigation()
+        findViewById<TextView>(R.id.tvThemeValue).setText(
+            if (AppTheme.isDarkSelected(this)) R.string.settings_dark else R.string.settings_light
+        )
+
+        findViewById<TextView>(R.id.tvAppVersion).text = BuildConfig.VERSION_NAME
+        findViewById<View>(R.id.rowAccount).setOnClickListener {
+            if (isGuest) openLogin() else if (accountId != null) editName()
+        }
+        findViewById<View>(R.id.rowReminderDays).setOnClickListener { chooseReminderDays() }
+        findViewById<View>(R.id.rowReminderTime).setOnClickListener { chooseReminderTime() }
+        findViewById<View>(R.id.rowHousehold).setOnClickListener {
+            explain(R.string.settings_our_home, R.string.settings_household_message)
+        }
+        findViewById<View>(R.id.rowLanguage).setOnClickListener {
+            explain(R.string.settings_language, R.string.settings_language_message)
+        }
+        findViewById<View>(R.id.rowTheme).setOnClickListener {
+            chooseTheme()
+        }
+        findViewById<View>(R.id.rowFeedback).setOnClickListener { feedback() }
+        findViewById<View>(R.id.rowAbout).setOnClickListener {
+            explain(R.string.settings_about, R.string.settings_about_message)
+        }
+        findViewById<MaterialButton>(R.id.btnProfileLogout).setOnClickListener {
+            if (isGuest) openLogin() else confirmLogout()
+        }
+        loadProfile()
+    }
+
+    private fun setupInsets() {
+        val root = findViewById<View>(R.id.profileRoot)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = !AppTheme.isDark(this@ProfileActivity)
+            isAppearanceLightNavigationBars = !AppTheme.isDark(this@ProfileActivity)
+        }
+    }
+
+    private fun setupNavigation() {
+        findViewById<View>(R.id.navHome).setOnClickListener {
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            })
+            finish()
+        }
+        findViewById<View>(R.id.navProducts).setOnClickListener {
+            startActivity(Intent(this, ProductListActivity::class.java))
+        }
+        findViewById<View>(R.id.btnNavScan).setOnClickListener {
+            startActivity(Intent(this, AddOptionsActivity::class.java))
+        }
+        findViewById<View>(R.id.navList).setOnClickListener {
+            startActivity(Intent(this, ShoppingListActivity::class.java))
+        }
+        listOf(R.id.navHome, R.id.navProducts, R.id.navList, R.id.navProfile).forEach { id ->
+            val selected = id == R.id.navProfile
+            val item = findViewById<LinearLayout>(id)
+            val color = getColor(if (selected) R.color.green_primary else R.color.text_secondary)
+            (item.getChildAt(0) as ImageView).setColorFilter(color)
+            (item.getChildAt(1) as TextView).setTextColor(color)
+            item.isSelected = selected
+        }
+    }
+
+    private fun chooseTheme() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_theme)
+            .setSingleChoiceItems(
+                R.array.settings_theme_options,
+                if (AppTheme.isDarkSelected(this)) 1 else 0
+            ) { dialog, selected ->
+                dialog.dismiss()
+                AppTheme.setDark(this, selected == 1)
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .show()
+    }
+
+    private fun loadProfile() {
+        lifecycleScope.launch {
+            try {
+                GuestSession.restore(this@ProfileActivity)
+                val auth = SupabaseClientProvider.client.auth
+                auth.awaitInitialization()
+                val user = auth.currentUserOrNull()
+                isGuest = user == null && GuestSession.isGuestActive
+                accountId = user?.id ?: CurrentUserProvider.GUEST_USER_ID.takeIf { isGuest }
+                profileName = if (isGuest) getString(R.string.settings_guest) else {
+                    listOf("full_name", "name", "display_name").firstNotNullOfOrNull { key ->
+                        (user?.userMetadata?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                    } ?: getString(R.string.settings_user)
+                }
+                displayName()
+                findViewById<TextView>(R.id.tvProfileEmail).text = if (isGuest) {
+                    getString(R.string.settings_guest_hint)
+                } else user?.email ?: getString(R.string.settings_signed_in)
+                findViewById<MaterialButton>(R.id.btnProfileLogout).setText(
+                    if (isGuest) R.string.settings_guest_login else R.string.settings_logout
+                )
+                refreshReminders()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(R.string.settings_profile_load_failed)
+            }
+        }
+    }
+
+    private fun displayName() {
+        findViewById<TextView>(R.id.tvProfileName).text = profileName
+        findViewById<TextView>(R.id.tvProfileInitial).text =
+            profileName.trim().take(1).uppercase(Locale.getDefault())
+    }
+
+    private fun editName() {
+        val input = inputField(getString(R.string.settings_name), profileName, false)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_edit_profile)
+            .setView(input)
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setPositiveButton(R.string.settings_save, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = input.text.toString().trim()
+                if (name.isEmpty()) {
+                    input.error = getString(R.string.settings_name_required)
+                    return@setOnClickListener
+                }
+                val save = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+                save.isEnabled = false
+                lifecycleScope.launch {
+                    try {
+                        val auth = SupabaseClientProvider.client.auth
+                        val user = auth.currentUserOrNull() ?: return@launch
+                        withContext(Dispatchers.IO) {
+                            auth.updateUser {
+                                data = buildJsonObject {
+                                    user.userMetadata?.forEach { (key, value) -> put(key, value) }
+                                    put("full_name", name)
+                                }
+                            }
+                        }
+                        profileName = name
+                        displayName()
+                        dialog.dismiss()
+                        toast(R.string.settings_name_saved)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        toast(R.string.settings_profile_save_failed)
+                    } finally {
+                        save.isEnabled = true
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun refreshReminders() {
+        val userId = accountId ?: return
+        val count = ReminderSettings.days(this, userId).size
+        findViewById<TextView>(R.id.tvReminderCount).text = if (count == 0) {
+            getString(R.string.settings_reminders_off)
+        } else getString(R.string.settings_active, count)
+        val time = String.format(Locale.ROOT, "%02d:%02d", ReminderSettings.hour(this, userId), ReminderSettings.minute(this, userId))
+        findViewById<TextView>(R.id.tvReminderTime).text = getString(R.string.settings_time_value, time)
+    }
+
+    private fun chooseReminderDays() {
+        val userId = accountId ?: return
+        val selected = ReminderSettings.days(this, userId).toMutableSet()
+        val checked = ReminderSettings.availableDays.map { it in selected }.toBooleanArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_notify_before)
+            .setMultiChoiceItems(R.array.settings_reminder_days, checked) { _, index, enabled ->
+                val day = ReminderSettings.availableDays[index]
+                if (enabled) selected.add(day) else selected.remove(day)
+            }
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setPositiveButton(R.string.settings_save) { _, _ ->
+                ReminderSettings.saveDays(this, userId, selected)
+                refreshReminders()
+                if (selected.isNotEmpty()) checkNotificationPermission()
+            }
+            .show()
+    }
+
+    private fun chooseReminderTime() {
+        val userId = accountId ?: return
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                ReminderSettings.saveTime(this, userId, hour, minute)
+                refreshReminders()
+            },
+            ReminderSettings.hour(this, userId),
+            ReminderSettings.minute(this, userId),
+            true
+        ).apply {
+            setTitle(R.string.settings_notify_at)
+            setMessage(getString(R.string.settings_reminder_timing))
+        }.show()
+    }
+
+    private fun checkNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (!NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            showNotificationSettings()
+        }
+    }
+
+    private fun showNotificationSettings() {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(R.string.settings_notifications_blocked)
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setPositiveButton(R.string.settings_open_system) { _, _ ->
+                startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+            }
+            .show()
+    }
+
+    private fun feedback() {
+        val input = inputField(getString(R.string.settings_feedback_hint), "", true)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_feedback)
+            .setView(input)
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setPositiveButton(R.string.settings_share, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val text = input.text.toString().trim()
+                if (text.isEmpty()) {
+                    input.error = getString(R.string.settings_feedback_empty)
+                    return@setOnClickListener
+                }
+                try {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_feedback_subject))
+                        putExtra(Intent.EXTRA_TEXT, "$text\n\nFreshTrack ${BuildConfig.VERSION_NAME}")
+                    }, getString(R.string.settings_feedback_share)))
+                    dialog.dismiss()
+                } catch (_: ActivityNotFoundException) {
+                    toast(R.string.settings_no_share_app)
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun inputField(hint: String, value: String, multiline: Boolean) = EditText(this).apply {
+        this.hint = hint
+        setText(value)
+        inputType = InputType.TYPE_CLASS_TEXT or if (multiline) {
+            InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+        } else InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        setSingleLine(!multiline)
+        if (multiline) minLines = 3
+        val padding = (24 * resources.displayMetrics.density).toInt()
+        setPadding(padding, padding / 2, padding, padding / 2)
+    }
+
+    private fun confirmLogout() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_logout_question)
+            .setMessage(R.string.settings_logout_message)
+            .setNegativeButton(R.string.settings_cancel, null)
+            .setPositiveButton(R.string.settings_logout) { _, _ -> logout() }
+            .show()
+    }
+
+    private fun logout() {
+        val button = findViewById<MaterialButton>(R.id.btnProfileLogout)
+        button.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) { SupabaseAuthRepository().logout() }
+                GuestSession.clear(this@ProfileActivity)
+                startActivity(Intent(this@ProfileActivity, WelcomeActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                })
+                finish()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                toast(R.string.settings_logout_failed)
+                button.isEnabled = true
+            }
+        }
+    }
+
+    private fun openLogin() {
+        startActivity(Intent(this, LoginActivity::class.java))
+    }
+
+    private fun explain(title: Int, message: Int) {
+        MaterialAlertDialogBuilder(this).setTitle(title).setMessage(message)
+            .setPositiveButton(R.string.settings_done, null).show()
+    }
+
+    private fun toast(message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+}

@@ -65,7 +65,7 @@
             app:cardBackgroundColor="@color/card_dark"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeColor="#E2E1DB"
+            app:strokeColor="@color/border_light"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -88,7 +88,7 @@
                     android:id="@+id/etProductName"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:backgroundTint="#D7D9D3"
+                    android:backgroundTint="@color/border_light"
                     android:hint="Enter product name"
                     android:singleLine="true"
                     android:inputType="text"
@@ -111,7 +111,7 @@
             app:cardBackgroundColor="@color/card_dark"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
-            app:strokeColor="#E2E1DB"
+            app:strokeColor="@color/border_light"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -134,7 +134,7 @@
                     android:id="@+id/etExpiryDate"
                     android:layout_width="match_parent"
                     android:layout_height="56dp"
-                    android:backgroundTint="#D7D9D3"
+                    android:backgroundTint="@color/border_light"
                     android:hint="MM/YYYY"
                     android:singleLine="true"
                     android:inputType="text"
@@ -199,7 +199,7 @@
             android:layout_height="58dp"
             android:text="Save product"
             android:textAllCaps="false"
-            android:textColor="@android:color/white"
+            android:textColor="@color/on_primary"
             android:textSize="16sp"
             android:textStyle="bold"
             android:backgroundTint="@color/green_primary"

@@ -2,7 +2,6 @@ package com.freshtrack.ocr.ui
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -107,7 +106,7 @@ class ProductResultActivity : AppCompatActivity() {
                 text = "AI suggestion, not verified. This product wasn't found in Open Food Facts, " +
                         "so these details come from an AI web search and may be wrong. " +
                         "Allergen information isn't available. Please check the packaging."
-                setTextColor(Color.parseColor("#B26A00"))
+                setTextColor(getColor(R.color.warning_amber))
                 visibility = View.VISIBLE
             }
             dataNote.text = "This information came from an AI web search, not from Open Food Facts. " +

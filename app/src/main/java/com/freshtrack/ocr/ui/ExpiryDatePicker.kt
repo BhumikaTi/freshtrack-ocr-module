@@ -3,7 +3,6 @@ package com.freshtrack.ocr.ui
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.InputType
@@ -236,7 +235,7 @@ object ExpiryDatePicker {
                             sel.get(Calendar.DAY_OF_MONTH) == day
 
                     if (isSelected) {
-                        setTextColor(Color.WHITE)
+                        setTextColor(ContextCompat.getColor(context, R.color.on_primary))
                         background = GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
                             setColor(green)

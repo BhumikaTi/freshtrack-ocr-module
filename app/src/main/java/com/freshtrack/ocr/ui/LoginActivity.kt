@@ -190,7 +190,7 @@ class LoginActivity : AppCompatActivity() {
     private fun updateTabColors() {
         val selectedColor = ContextCompat.getColor(this, R.color.green_primary)
         val unselectedColor = ContextCompat.getColor(this, R.color.card_dark)
-        val selectedText = android.graphics.Color.WHITE
+        val selectedText = ContextCompat.getColor(this, R.color.on_primary)
         val unselectedText = ContextCompat.getColor(this, R.color.text_primary)
 
         btnEmailTab.backgroundTintList = ColorStateList.valueOf(

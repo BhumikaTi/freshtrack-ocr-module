@@ -29,4 +29,14 @@
     <!-- Borders -->
     <color name="border_light">#DDE2DC</color>
 
+    <color name="on_primary">#FFFFFF</color>
+    <color name="purchased_background">#EBF2EB</color>
+    <color name="warning_background">#FFF4D8</color>
+    <color name="error_background">#FFF0EF</color>
+    <color name="add_product_background">#EAF2E9</color>
+    <color name="add_product_border">#D6E4D5</color>
+    <color name="add_product_layer">#DBE8D6</color>
+    <color name="add_product_layer_border">#C4D7BF</color>
+    <bool name="light_system_bars">true</bool>
+
 </resources>

@@ -200,7 +200,7 @@ class ProductDetailsActivity : AppCompatActivity() {
                                 .setCustomTitle(
                                     TextView(this@ProductDetailsActivity).apply {
                                         text = "Delete Product"
-                                        setTextColor(android.graphics.Color.BLACK)
+                                        setTextColor(getColor(R.color.text_primary))
                                         textSize = 20f
                                         setTypeface(
                                             null,
@@ -258,7 +258,7 @@ class ProductDetailsActivity : AppCompatActivity() {
                             // Dialog background
                             dialog.window?.setBackgroundDrawable(
                                 android.graphics.drawable.ColorDrawable(
-                                    android.graphics.Color.parseColor("#FAF9F4")
+                                    getColor(R.color.card_dark)
                                 )
                             )
 
@@ -280,7 +280,7 @@ class ProductDetailsActivity : AppCompatActivity() {
                             dialog.findViewById<TextView>(
                                 android.R.id.message
                             )?.setTextColor(
-                                android.graphics.Color.BLACK
+                                getColor(R.color.text_primary)
                             )
 
                             // Cancel - existing color

@@ -2,6 +2,8 @@ package com.freshtrack.ocr.auth
 
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.auth
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 class SupabaseAuthRepository : AuthRepository {
 
@@ -11,13 +13,14 @@ class SupabaseAuthRepository : AuthRepository {
         const val AUTH_REDIRECT_URL = "freshtrack://auth-callback"
     }
 
-    override suspend fun signUp(email: String, password: String) {
+    override suspend fun signUp(email: String, password: String, name: String) {
         auth.signUpWith(
             Email,
             redirectUrl = AUTH_REDIRECT_URL
         ) {
             this.email = email
             this.password = password
+            data = buildJsonObject { put("full_name", name.trim()) }
         }
     }
 

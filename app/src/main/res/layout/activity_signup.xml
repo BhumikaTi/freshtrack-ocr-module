@@ -112,7 +112,7 @@
                     android:layout_marginTop="26dp"
                     android:text="Create Account"
                     android:textAllCaps="false"
-                    android:textColor="@color/background_dark"
+                    android:textColor="@color/on_primary"
                     android:backgroundTint="@color/green_primary"
                     app:cornerRadius="14dp" />
 

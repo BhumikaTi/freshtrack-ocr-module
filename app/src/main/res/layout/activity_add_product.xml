@@ -75,7 +75,7 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
-    <!-- Category -->
+    <!-- Main Category -->
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/categoryInputLayout"
@@ -107,6 +107,38 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- Subcategory -->
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/subCategoryInputLayout"
+        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:hint="Subcategory"
+        app:boxBackgroundColor="@color/card_dark"
+        app:boxStrokeColor="@color/green_primary"
+        app:hintTextColor="@color/text_secondary"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/categoryInputLayout">
+
+        <AutoCompleteTextView
+            android:id="@+id/actvSubCategory"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="none"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="16sp"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:popupBackground="@color/card_dark"
+            android:dropDownVerticalOffset="4dp"
+            android:popupElevation="8dp"/>
+
+    </com.google.android.material.textfield.TextInputLayout>
+
     <!-- Expiry Date -->
 
     <com.google.android.material.textfield.TextInputLayout
@@ -121,7 +153,7 @@
         app:hintTextColor="@color/text_secondary"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/categoryInputLayout">
+        app:layout_constraintTop_toBottomOf="@id/subCategoryInputLayout">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/etExpiryDate"
@@ -137,9 +169,8 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <!-- Scan the expiry date: camera | gallery.
-     Hidden by default. AddProductActivity shows it only for products
-     that came from a barcode scan, and adds right padding to the field. -->
-
+     Always visible. AddProductActivity adds right padding to the field
+     so typed dates do not run under the two icons. -->
 
     <LinearLayout
         android:id="@+id/expiryScanIcons"
@@ -148,7 +179,7 @@
         android:layout_marginEnd="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:visibility="gone"
+        android:visibility="visible"
         app:layout_constraintBottom_toBottomOf="@id/expiryDateInputLayout"
         app:layout_constraintEnd_toEndOf="@id/expiryDateInputLayout"
         app:layout_constraintTop_toTopOf="@id/expiryDateInputLayout">
@@ -254,7 +285,7 @@
         android:paddingBottom="14dp"
         android:text="SAVE PRODUCT"
         android:textAllCaps="true"
-        android:textColor="#F5F1E8"
+        android:textColor="@color/on_primary"
         android:textSize="15sp"
         android:textStyle="bold"
         app:backgroundTint="@color/green_primary"

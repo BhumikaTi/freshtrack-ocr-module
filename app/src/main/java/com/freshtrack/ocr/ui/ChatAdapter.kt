@@ -3,7 +3,6 @@ package com.freshtrack.ocr.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -64,7 +63,7 @@ class ChatAdapter(
 
         bubble.setTextColor(
             when {
-                isUser -> Color.WHITE
+                isUser -> context.getColor(R.color.on_primary)
                 message.isError -> context.getColor(R.color.error_bright)
                 message.isLoading -> context.getColor(R.color.text_secondary)
                 else -> context.getColor(R.color.text_primary)

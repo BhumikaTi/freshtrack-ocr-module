@@ -31,7 +31,7 @@
         android:layout_marginBottom="115dp"
         android:contentDescription="Rotate image"
         app:backgroundTint="@color/green_primary"
-        app:tint="@android:color/white"
+        app:tint="@color/on_primary"
         app:srcCompat="@android:drawable/ic_menu_rotate" />
 
     <!-- CROP -->
@@ -48,7 +48,7 @@
         android:minHeight="52dp"
         android:paddingStart="28dp"
         android:paddingEnd="28dp"
-        android:textColor="@android:color/white"
+        android:textColor="@color/on_primary"
         android:backgroundTint="@color/green_primary"
         app:cornerRadius="26dp" />
 
@@ -62,7 +62,7 @@
         android:layout_marginEnd="20dp"
         android:contentDescription="Scan image"
         app:backgroundTint="@color/green_primary"
-        app:tint="@android:color/white"
+        app:tint="@color/on_primary"
         app:srcCompat="@android:drawable/ic_menu_send"
         app:elevation="6dp" />
 

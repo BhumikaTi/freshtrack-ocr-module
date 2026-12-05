@@ -82,7 +82,7 @@
                         android:layout_weight="1"
                         android:text="Email"
                         android:textAllCaps="false"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/on_primary"
                         android:textSize="14sp"
                         android:gravity="center"
                         android:paddingStart="2dp"
@@ -191,7 +191,7 @@
                         android:layout_marginTop="18dp"
                         android:text="Send OTP"
                         android:textAllCaps="false"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/on_primary"
                         android:backgroundTint="@color/green_primary"
                         app:cornerRadius="14dp" />
 
@@ -205,7 +205,7 @@
                     android:backgroundTint="@color/green_primary"
                     android:text="Login"
                     android:textAllCaps="false"
-                    android:textColor="@color/background_dark"
+                    android:textColor="@color/on_primary"
                     android:textSize="16sp"
                     android:textStyle="bold"
                     app:cornerRadius="14dp" />

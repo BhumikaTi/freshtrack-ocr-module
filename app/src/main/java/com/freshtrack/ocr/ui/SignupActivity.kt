@@ -59,7 +59,7 @@ class SignupActivity : AppCompatActivity() {
                     lifecycleScope.launch {
                         try {
                             withContext(Dispatchers.IO) {
-                                authRepository.signUp(userEmail, userPassword)
+                                authRepository.signUp(userEmail, userPassword, userName)
                             }
 
                             Toast.makeText(

@@ -12,6 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.freshtrack.ocr.auth.CurrentUserProvider
+import com.freshtrack.ocr.auth.GuestSession
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
 import java.time.LocalDate
@@ -29,17 +32,14 @@ class ExpiryNotificationWorker(
         private const val CHANNEL_ID = "expiry_notifications"
         private const val CHANNEL_NAME = "Expiry Reminders"
 
-        private val NOTIFICATION_DAYS = setOf(
-            7L,
-            3L,
-            1L,
-            0L
-        )
     }
 
     override suspend fun doWork(): Result {
 
         createNotificationChannel()
+
+        GuestSession.restore(applicationContext)
+        SupabaseClientProvider.client.auth.awaitInitialization()
 
         // Get currently logged-in user's ID.
         val userId = CurrentUserProvider.getUserId()
@@ -53,6 +53,7 @@ class ExpiryNotificationWorker(
             database.productDao().getAllProducts(userId)
 
         val today = LocalDate.now()
+        val notificationDays = ReminderSettings.days(applicationContext, userId)
 
         for (product in products) {
 
@@ -66,7 +67,7 @@ class ExpiryNotificationWorker(
                     expiryDate
                 )
 
-            if (daysRemaining in NOTIFICATION_DAYS) {
+            if (daysRemaining.toInt() in notificationDays) {
 
                 sendExpiryNotification(
                     product = product,

@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F5F8F5">
+    android:background="@color/background_dark">
 
     <!-- Header -->
     <LinearLayout
@@ -16,7 +16,7 @@
         android:paddingEnd="20dp"
         android:paddingTop="12dp"
         android:paddingBottom="12dp"
-        android:background="#FFFFFF"
+        android:background="@color/card_dark"
         android:elevation="2dp">
 
         <ImageButton
@@ -26,7 +26,7 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Go back"
             android:src="@drawable/ic_arrow_back"
-            app:tint="#176B42" />
+            app:tint="@color/green_primary" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -39,7 +39,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Product details"
-                android:textColor="#183C2B"
+                android:textColor="@color/text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -47,7 +47,7 @@
                 android:id="@+id/barcodeLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#68766D"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
         </LinearLayout>
@@ -75,7 +75,7 @@
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="16dp"
-                android:indeterminateTint="#188653" />
+                android:indeterminateTint="@color/green_primary" />
 
             <!-- Product overview -->
             <LinearLayout
@@ -83,7 +83,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_dark"
                 android:elevation="2dp">
 
                 <ImageView
@@ -99,7 +99,7 @@
                     android:id="@+id/productName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#183C2B"
+                    android:textColor="@color/text_primary"
                     android:textSize="25sp"
                     android:textStyle="bold" />
 
@@ -108,7 +108,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
-                    android:textColor="#65736A"
+                    android:textColor="@color/text_secondary"
                     android:textSize="16sp"
                     android:visibility="gone" />
 
@@ -118,8 +118,8 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:padding="12dp"
-                    android:background="#FFF4D8"
-                    android:textColor="#855600"
+                    android:background="@color/warning_background"
+                    android:textColor="@color/warning_amber"
                     android:textSize="14sp"
                     android:lineSpacingExtra="3dp"
                     android:visibility="gone" />
@@ -133,7 +133,7 @@
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_dark"
                 android:elevation="2dp"
                 android:visibility="gone">
 
@@ -141,7 +141,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Ingredients"
-                    android:textColor="#176B42"
+                    android:textColor="@color/green_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
 
@@ -150,7 +150,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
                     android:text="Product ingredient list"
-                    android:textColor="#7A877E"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -158,7 +158,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:textColor="#34483B"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:lineSpacingExtra="5dp" />
             </LinearLayout>
@@ -171,7 +171,7 @@
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_dark"
                 android:elevation="2dp"
                 android:visibility="gone">
 
@@ -179,7 +179,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Product guide"
-                    android:textColor="#176B42"
+                    android:textColor="@color/green_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
 
@@ -189,7 +189,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="5dp"
                     android:text="A simple AI explanation of what this product does and who should be careful. Sends the product name and ingredients (no photo) to Google Gemini."
-                    android:textColor="#7A877E"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <Button
@@ -213,7 +213,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:textColor="#34483B"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:lineSpacingExtra="5dp"
                     android:visibility="gone" />
@@ -223,7 +223,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textColor="#B26A00"
+                    android:textColor="@color/warning_amber"
                     android:textSize="12sp"
                     android:visibility="gone" />
             </LinearLayout>
@@ -236,13 +236,13 @@
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:padding="16dp"
-                android:background="#FFF0EF">
+                android:background="@color/error_background">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Allergen information"
-                    android:textColor="#B42318"
+                    android:textColor="@color/error_bright"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -251,7 +251,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textColor="#8D2923"
+                    android:textColor="@color/error_bright"
                     android:textSize="15sp"
                     android:lineSpacingExtra="4dp"
                     android:visibility="gone" />
@@ -262,7 +262,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
                     android:text="No allergen data is available. This does not mean the product is allergen-free."
-                    android:textColor="#8D2923"
+                    android:textColor="@color/error_bright"
                     android:textSize="13sp"
                     android:lineSpacingExtra="3dp" />
             </LinearLayout>
@@ -275,7 +275,7 @@
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_dark"
                 android:elevation="2dp"
                 android:visibility="gone">
 
@@ -283,7 +283,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Nutrition facts"
-                    android:textColor="#176B42"
+                    android:textColor="@color/green_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
 
@@ -292,7 +292,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Values per 100 g, where available"
-                    android:textColor="#7A877E"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -300,7 +300,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:textColor="#34483B"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:lineSpacingExtra="7dp" />
             </LinearLayout>
@@ -312,9 +312,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:padding="14dp"
-                android:background="#EAF5ED"
+                android:background="@color/purchased_background"
                 android:text="Product information can be incomplete. Check the packaging for the most accurate ingredients and allergen details."
-                android:textColor="#315B40"
+                android:textColor="@color/green_primary"
                 android:textSize="13sp"
                 android:lineSpacingExtra="4dp"
                 android:visibility="gone" />
@@ -327,7 +327,7 @@
                 android:layout_marginTop="16dp"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="#FFFFFF"
+                android:background="@color/card_dark"
                 android:elevation="2dp"
                 android:visibility="gone">
 
@@ -335,7 +335,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Save to My Products"
-                    android:textColor="#183C2B"
+                    android:textColor="@color/text_primary"
                     android:textSize="19sp"
                     android:textStyle="bold" />
 
@@ -344,7 +344,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Add an expiry date to start tracking this product."
-                    android:textColor="#65736A"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
 
                 <EditText
@@ -356,19 +356,19 @@
                     android:inputType="textCapWords"
                     android:maxLines="2"
                     android:padding="12dp"
-                    android:textColor="#183C2B"
-                    android:textColorHint="#87948B"
-                    android:backgroundTint="#188653" />
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:backgroundTint="@color/green_primary" />
 
                 <Button
                     android:id="@+id/addButton"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="12dp"
-                    android:backgroundTint="#188653"
+                    android:backgroundTint="@color/green_primary"
                     android:text="Continue to expiry date"
                     android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/on_primary"
                     android:textSize="15sp" />
             </LinearLayout>
 

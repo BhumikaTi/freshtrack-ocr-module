@@ -4,26 +4,29 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import com.freshtrack.ocr.ExpiryNotificationWorker
+import com.freshtrack.ocr.ReminderSettings
+import com.freshtrack.ocr.AppTheme
 import com.freshtrack.ocr.ExpiredItem
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.Urgency
@@ -49,13 +52,11 @@ import kotlinx.coroutines.withContext
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
-        private const val EXPIRY_WORK_NAME = "expiry_notification_work"
 
         /** How many items the Use First card shows on the home screen. */
         private const val USE_FIRST_SHOWN = 5
@@ -79,6 +80,16 @@ class MainActivity : AppCompatActivity() {
         ProductDatabase.getDatabase(applicationContext)
     }
 
+    private val pickHomeProductPhoto =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                startActivity(
+                    Intent(this, CropConfirmActivity::class.java)
+                        .putExtra(CropConfirmActivity.EXTRA_URI, uri.toString())
+                )
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -86,7 +97,9 @@ class MainActivity : AppCompatActivity() {
             LocaleListCompat.forLanguageTags("en")
         )
 
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
+        setupSystemBarInsets()
 
         recentProductsContainer =
             findViewById(R.id.layoutRecentProducts)
@@ -119,12 +132,22 @@ class MainActivity : AppCompatActivity() {
         scheduleExpiryNotifications()
         SyncWorker.schedulePeriodicSync(this)
 
-        findViewById<MaterialButton>(R.id.btnScanCamera)
+        findViewById<MaterialButton>(R.id.btnHomeScan)
             .setOnClickListener {
                 startActivity(
-                    Intent(this, AddOptionsActivity::class.java)
+                    Intent(this, CameraScanActivity::class.java)
                 )
             }
+
+        findViewById<MaterialButton>(R.id.btnHomePhoto).setOnClickListener {
+            pickHomeProductPhoto.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+
+        findViewById<MaterialButton>(R.id.btnHomeType).setOnClickListener {
+            startActivity(Intent(this, AddProductActivity::class.java))
+        }
 
         findViewById<MaterialButton>(R.id.btnMyProducts)
             .setOnClickListener {
@@ -157,6 +180,8 @@ class MainActivity : AppCompatActivity() {
             .setOnClickListener {
                 showAddShoppingItemDialog()
             }
+
+        setupBottomNav()
     }
 
     override fun onResume() {
@@ -168,6 +193,73 @@ class MainActivity : AppCompatActivity() {
             loadMonthStats()
             loadShoppingPreview()
             syncWithCloud()
+        }
+    }
+
+    private fun setupSystemBarInsets() {
+        val root = findViewById<View>(R.id.homeRoot)
+        val initialLeft = root.paddingLeft
+        val initialTop = root.paddingTop
+        val initialRight = root.paddingRight
+        val initialBottom = root.paddingBottom
+
+        // Keep the fixed nav and scrolling content clear of buttons, gestures and cutouts.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safeArea = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(
+                initialLeft + safeArea.left,
+                initialTop + safeArea.top,
+                initialRight + safeArea.right,
+                initialBottom + safeArea.bottom
+            )
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
+
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = !AppTheme.isDark(this@MainActivity)
+            isAppearanceLightNavigationBars = !AppTheme.isDark(this@MainActivity)
+        }
+    }
+
+    // ---------- BOTTOM NAV ----------
+
+    private fun setupBottomNav() {
+        // Home: we are already here, so nothing to do.
+        findViewById<View>(R.id.navProducts).setOnClickListener {
+            startActivity(Intent(this, ProductListActivity::class.java))
+        }
+
+        findViewById<View>(R.id.btnNavScan).setOnClickListener {
+            startActivity(Intent(this, AddOptionsActivity::class.java))
+        }
+
+        findViewById<View>(R.id.navList).setOnClickListener {
+            openShoppingList()
+        }
+
+        findViewById<View>(R.id.navProfile).setOnClickListener {
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
+
+        setSelectedNav(R.id.navHome)
+    }
+
+    private fun setSelectedNav(selectedId: Int) {
+        val navItems = listOf(R.id.navHome, R.id.navProducts, R.id.navList, R.id.navProfile)
+
+        navItems.forEach { id ->
+            val color = if (id == selectedId) {
+                getColor(R.color.green_primary)
+            } else {
+                getColor(R.color.text_secondary)
+            }
+
+            val item = findViewById<LinearLayout>(id)
+            (item.getChildAt(0) as ImageView).setColorFilter(color)
+            (item.getChildAt(1) as TextView).setTextColor(color)
         }
     }
 
@@ -668,7 +760,7 @@ class MainActivity : AppCompatActivity() {
         if (product.quantity > 1.0) "  ·  ${formatQuantity(product.quantity)} in stock" else ""
 
     private fun formatQuantity(value: Double): String =
-        if (value % 1.0 == 0.0) value.toInt().toString() else String.format(java.util.Locale.getDefault(), "%.2f", value)
+        if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.getDefault(), "%.2f", value)
 
     /** Soft-deletes the product so deletion syncs to Supabase, with an Undo option. */
     private fun removeProduct(product: Product, message: String) {
@@ -788,7 +880,7 @@ class MainActivity : AppCompatActivity() {
 
             setCardBackgroundColor(
                 if (item.isPurchased) {
-                    Color.rgb(235, 242, 235)
+                    getColor(R.color.purchased_background)
                 } else {
                     getColor(R.color.card_dark)
                 }
@@ -908,7 +1000,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setOnShowListener {
 
             dialog.window?.setBackgroundDrawableResource(
-                android.R.color.white
+                R.color.card_dark
             )
 
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
@@ -1006,16 +1098,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scheduleExpiryNotifications() {
-        val workRequest =
-            PeriodicWorkRequestBuilder<ExpiryNotificationWorker>(
-                1,
-                TimeUnit.DAYS
-            ).build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            EXPIRY_WORK_NAME,
-            ExistingPeriodicWorkPolicy.UPDATE,
-            workRequest
-        )
+        ReminderSettings.schedule(this)
     }
 }

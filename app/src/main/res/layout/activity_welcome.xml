@@ -44,7 +44,7 @@
         android:backgroundTint="@color/green_primary"
         android:text="Login"
         android:textAllCaps="false"
-        android:textColor="@color/background_dark"
+        android:textColor="@color/on_primary"
         android:textSize="18sp"
         android:textStyle="bold"
         app:cornerRadius="14dp" />

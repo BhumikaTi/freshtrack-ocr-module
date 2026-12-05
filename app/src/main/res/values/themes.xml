@@ -2,11 +2,11 @@
 <resources>
 
     <!-- Main FreshTrack App Theme -->
-    <style name="Theme.OcrTest" parent="Theme.MaterialComponents.NoActionBar">
+    <style name="Theme.OcrTest" parent="Theme.MaterialComponents.DayNight.NoActionBar">
 
         <item name="colorPrimary">@color/green_primary</item>
-        <item name="colorPrimaryVariant">@color/green_primary</item>
-        <item name="colorOnPrimary">@color/background_dark</item>
+        <item name="colorPrimaryVariant">@color/primary_dark</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
         <item name="colorSecondary">@color/green_primary</item>
         <item name="colorSurface">@color/surface_dark</item>
 
@@ -14,13 +14,24 @@
         <item name="android:colorAccent">@color/green_primary</item>
 
         <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorOnSecondary">@color/on_primary</item>
+        <item name="colorOnBackground">@color/text_primary</item>
+        <item name="colorError">@color/error_bright</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_secondary</item>
+        <item name="android:windowBackground">@color/background_dark</item>
+        <item name="android:statusBarColor">@color/background_dark</item>
+        <item name="android:navigationBarColor">@color/background_dark</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_system_bars</item>
 
     </style>
 
 
-    <!-- Light Date Picker Theme -->
+    <!-- Date picker follows the selected app theme. -->
     <style name="Theme_FreshTrack_DatePicker"
-        parent="Theme.MaterialComponents.Light.Dialog.Alert">
+        parent="Theme.MaterialComponents.DayNight.Dialog.Alert">
 
         <item name="colorPrimary">@color/green_primary</item>
         <item name="colorPrimaryVariant">@color/primary_dark</item>

@@ -19,6 +19,7 @@ import com.freshtrack.ocr.LocationGuesser
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
+import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
 import com.google.android.material.button.MaterialButton
@@ -26,34 +27,26 @@ import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
 
 class AddProductActivity : AppCompatActivity() {
+
     private lateinit var etProductName: TextInputEditText
     private lateinit var etExpiryDate: TextInputEditText
     private lateinit var etLocation: TextInputEditText
     private lateinit var etQuantity: TextInputEditText
     private lateinit var actvCategory: AutoCompleteTextView
+    private lateinit var actvSubCategory: AutoCompleteTextView
     private lateinit var productDao: ProductDao
 
-    private val categories = listOf(
-        "Fruits & Vegetables",
-        "Dairy",
-        "Meat & Seafood",
-        "Bakery",
-        "Beverages",
-        "Snacks",
-        "Pantry",
-        "Personal Care",
-        "Cleaning Supplies",
-        "Pet Supplies",
-        "Cosmetics",
-        "Medicines",
-        "Other"
-    )
-
+    // Room product ID.
+    // Null = adding a new product.
+    // Non-null = editing an existing product.
     private var productId: Int? = null
 
+    // marking to change in case of error(neko)
     private var barcode: String? = null
     private var imageUrl: String? = null
 
+    // Reads the expiry date from a photo (camera or gallery).
+    // The OCR screen sends the date back here, and it fills the expiry field.
     private val scanDateLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK) {
@@ -87,21 +80,16 @@ class AddProductActivity : AppCompatActivity() {
         etLocation = findViewById(R.id.etLocation)
         etQuantity = findViewById(R.id.etQuantity)
         actvCategory = findViewById(R.id.actvCategory)
+        actvSubCategory = findViewById(R.id.actvSubCategory)
 
+        // Expiry date is picked from the calendar, so don't open the keyboard here.
         etExpiryDate.showSoftInputOnFocus = false
 
-        val categoryAdapter = ArrayAdapter(
-            this,
-            R.layout.item_category_dropdown,
-            categories
-        )
-
-        actvCategory.setAdapter(categoryAdapter)
-        actvCategory.setText("Other", false)
-
+        // Initialize Room database
         val database = ProductDatabase.getDatabase(this)
         productDao = database.productDao()
 
+        // Marking in case error occur (neko/bhumika)
         productId = intent.getIntExtra("productId", -1).takeIf {
             it != -1
         }
@@ -109,30 +97,26 @@ class AddProductActivity : AppCompatActivity() {
         barcode = intent.getStringExtra("barcode")
         imageUrl = intent.getStringExtra("imageUrl")
 
-        val fromBarcode = !barcode.isNullOrBlank()
+        // Scan icons (camera, gallery) are always shown, for every way a product is added.
+        findViewById<LinearLayout>(R.id.expiryScanIcons).visibility = View.VISIBLE
 
-        findViewById<LinearLayout>(R.id.expiryScanIcons).visibility =
-            if (fromBarcode) View.VISIBLE else View.GONE
+        // Keep typed dates from running underneath the two icons.
+        etExpiryDate.setPaddingRelative(
+            etExpiryDate.paddingStart,
+            etExpiryDate.paddingTop,
+            dp(104),
+            etExpiryDate.paddingBottom
+        )
 
-        if (fromBarcode) {
-            etExpiryDate.setPaddingRelative(
-                etExpiryDate.paddingStart,
-                etExpiryDate.paddingTop,
-                dp(104),
-                etExpiryDate.paddingBottom
-            )
-        }
-
+        // Get existing product information when editing
         val existingProductName = intent.getStringExtra("productName")
         val existingExpiryDate = intent.getStringExtra("expiryDate")
         val existingLocation = intent.getStringExtra("location")
         val existingCategory = intent.getStringExtra("category")
 
-        if (!existingCategory.isNullOrBlank() &&
-            categories.contains(existingCategory)
-        ) {
-            actvCategory.setText(existingCategory, false)
-        }
+        // Old values like "Dairy" and new values like "Food > Dairy" both work here.
+        val (initialMain, initialSub) = ProductCategories.parse(existingCategory)
+        setupCategoryDropdowns(initialMain, initialSub)
 
         if (!existingProductName.isNullOrBlank()) {
             etProductName.setText(existingProductName)
@@ -146,62 +130,76 @@ class AddProductActivity : AppCompatActivity() {
             etLocation.setText(existingLocation)
         }
 
+        // Suggest categories and storage locations for new products, without replacing manual choices.
         if (productId == null) {
-            var suggested: String? = null
+            var suggestedLocation: String? = null
             var settingLocation = false
             var suggestedCategory: String? = null
 
+            fun currentCategory(): String = ProductCategories.pathOf(
+                actvCategory.text.toString().trim(),
+                actvSubCategory.text.toString().trim()
+            )
+
             fun autofillCategory() {
-                val current = actvCategory.text?.toString().orEmpty().trim()
-                if (current != "Other" && current != suggestedCategory) return
+                val current = currentCategory()
+                if (current != ProductCategories.pathOf("Other", "Other") && current != suggestedCategory) return
                 val guess = CategoryGuesser.guess(etProductName.text?.toString()) ?: return
-                actvCategory.setText(guess, false)
-                suggestedCategory = guess
+                val (main, sub) = ProductCategories.parse(guess)
+                actvCategory.setText(main, false)
+                refreshSubCategories(main, sub)
+                suggestedCategory = ProductCategories.pathOf(main, sub)
             }
 
             fun autofillLocation() {
                 val current = etLocation.text?.toString().orEmpty().trim()
-                if (current.isNotEmpty() && current != suggested) return
-                val guess = LocationGuesser.guess(
-                    etProductName.text?.toString(),
-                    actvCategory.text?.toString()
-                )
+                if (current.isNotEmpty() && current != suggestedLocation) return
+                val main = actvCategory.text.toString().trim()
+                val sub = actvSubCategory.text.toString().trim()
+                // LocationGuesser uses flat categories: food/household subcategories or a non-food main.
+                val locationCategory = if (main == "Food" || main == "Household") sub else main
+                val guess = LocationGuesser.guess(etProductName.text?.toString(), locationCategory)
                 settingLocation = true
                 if (guess != null) {
                     etLocation.setText(guess)
-                    suggested = guess
-                } else if (current == suggested) {
+                    suggestedLocation = guess
+                } else if (current == suggestedLocation) {
                     etLocation.setText("")
-                    suggested = null
+                    suggestedLocation = null
                 }
                 settingLocation = false
             }
 
             etProductName.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     autofillCategory()
                     autofillLocation()
                 }
             })
             actvCategory.setOnItemClickListener { _, _, _, _ ->
+                val main = actvCategory.text.toString().trim()
+                refreshSubCategories(main, ProductCategories.subs(main).first())
                 suggestedCategory = null
                 autofillLocation()
             }
-
+            actvSubCategory.setOnItemClickListener { _, _, _, _ ->
+                suggestedCategory = null
+                autofillLocation()
+            }
             etLocation.addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, st: Int, c: Int, a: Int) {}
-                override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
-                    if (!settingLocation && s?.toString()?.trim() != suggested) suggested = null
+                    if (!settingLocation && s?.toString()?.trim() != suggestedLocation) suggestedLocation = null
                 }
             })
-
             autofillCategory()
             autofillLocation()
         }
 
+        // When editing, show how many are in stock.
         productId?.let { editingId ->
             lifecycleScope.launch {
                 val userId = CurrentUserProvider.getUserId() ?: return@launch
@@ -239,6 +237,35 @@ class AddProductActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- CATEGORY ----------
+
+    private fun setupCategoryDropdowns(initialMain: String, initialSub: String) {
+        val mains = ProductCategories.mains()
+
+        actvCategory.setAdapter(ArrayAdapter(this, R.layout.item_category_dropdown, mains))
+        actvCategory.setText(initialMain, false)
+        refreshSubCategories(initialMain, initialSub)
+
+        actvCategory.setOnItemClickListener { _, _, position, _ ->
+            val main = mains[position]
+            // Pick the first subcategory automatically when the main category changes.
+            refreshSubCategories(main, ProductCategories.subs(main).first())
+        }
+    }
+
+    private fun refreshSubCategories(main: String, selectedSub: String) {
+        val subs = ProductCategories.subs(main)
+
+        actvSubCategory.setAdapter(ArrayAdapter(this, R.layout.item_category_dropdown, subs))
+        actvSubCategory.setText(
+            if (selectedSub in subs) selectedSub else subs.first(),
+            false
+        )
+    }
+
+    // ---------- EXPIRY ----------
+
+    /** Shared green calendar with the typing box (same as Shopping List). */
     private fun showExpiryPicker() {
         val name = etProductName.text.toString().trim()
 
@@ -257,20 +284,30 @@ class AddProductActivity : AppCompatActivity() {
         return (value * resources.displayMetrics.density).toInt()
     }
 
+    // ---------- SAVE ----------
+
     private fun saveProduct() {
         val productName = etProductName.text.toString().trim()
         val expiryDate = etExpiryDate.text.toString().trim()
         val location = etLocation.text.toString().trim()
-        val category = actvCategory.text.toString().trim()
+
+        val mainCategory = actvCategory.text.toString().trim()
+        val subCategory = actvSubCategory.text.toString().trim()
 
         val quantity = etQuantity.text.toString().trim().toIntOrNull()
+
         if (quantity == null || quantity < 1) {
             etQuantity.error = "Enter 1 or more"
             return
         }
 
-        if (category !in categories) {
+        if (mainCategory !in ProductCategories.mains()) {
             actvCategory.error = "Please select a valid category"
+            return
+        }
+
+        if (subCategory !in ProductCategories.subs(mainCategory)) {
+            actvSubCategory.error = "Please select a valid subcategory"
             return
         }
 
@@ -284,7 +321,11 @@ class AddProductActivity : AppCompatActivity() {
             return
         }
 
+        // Saved as "Food > Dairy".
+        val category = ProductCategories.pathOf(mainCategory, subCategory)
+
         lifecycleScope.launch {
+            // Both new and edited products must belong to the signed-in user (or guest).
             val userId = CurrentUserProvider.getUserId()
             if (userId.isNullOrBlank()) {
                 Toast.makeText(
@@ -298,6 +339,7 @@ class AddProductActivity : AppCompatActivity() {
             val existingId = productId
 
             if (existingId == null) {
+                // Add a new product for the current user.
                 val product = Product(
                     productName = productName,
                     expiryDate = expiryDate,
@@ -318,6 +360,7 @@ class AddProductActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             } else {
+                // Only allow editing a product owned by the current user.
                 val existing = productDao.getProductById(existingId, userId)
 
                 if (existing == null) {
@@ -347,6 +390,7 @@ class AddProductActivity : AppCompatActivity() {
                 ).show()
             }
 
+            // Return to Product List (its onResume will sync this change to Supabase).
             val intent = Intent(
                 this@AddProductActivity,
                 ProductListActivity::class.java

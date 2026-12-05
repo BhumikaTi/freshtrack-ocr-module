@@ -16,6 +16,7 @@
         android:required="false" />
 
     <application
+        android:name=".FreshTrackApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -44,6 +45,7 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".ui.ShoppingListActivity" android:exported="false" />
+        <activity android:name=".ui.ProfileActivity" android:exported="false" />
         <activity android:name=".ui.AddProductActivity" android:exported="false" />
         <activity android:name=".ui.ProductListActivity" android:exported="false" />
         <activity android:name=".ui.ResultActivity" android:exported="false" />

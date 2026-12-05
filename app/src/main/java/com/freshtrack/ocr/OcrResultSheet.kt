@@ -40,7 +40,7 @@ object OcrResultSheet {
         titleView.setTextColor(
             ContextCompat.getColor(
                 activity,
-                android.R.color.black
+                R.color.text_primary
             )
         )
 

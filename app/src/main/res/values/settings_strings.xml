@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_notifications">NOTIFICATIONS</string>
+    <string name="settings_notify_before">Notify me before expiry</string>
+    <string name="settings_notify_hint">Choose when you want to be notified</string>
+    <string name="settings_notify_at">Receive notification at</string>
+    <string name="settings_active">%1$d active ›</string>
+    <string name="settings_time_value">%1$s ›</string>
+    <string name="settings_reminders_off">Off ›</string>
+    <string name="settings_household">HOUSEHOLD</string>
+    <string name="settings_our_home">Our Home</string>
+    <string name="settings_household_hint">Shared inventory not enabled</string>
+    <string name="settings_not_available">Not available yet ›</string>
+    <string name="settings_household_message">Household sharing is not available yet. For now, your saved products belong to your own account.</string>
+    <string name="settings_preferences">PREFERENCES</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_english">English ›</string>
+    <string name="settings_language_message">FreshTrack currently supports English. More languages will be added in a future update.</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_light">Light ›</string>
+    <string name="settings_dark">Dark ›</string>
+    <string-array name="settings_theme_options">
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
+    <string name="settings_support">SUPPORT</string>
+    <string name="settings_feedback">Send feedback</string>
+    <string name="settings_feedback_hint">Tell us what worked well or what we can improve.</string>
+    <string name="settings_feedback_subject">FreshTrack feedback</string>
+    <string name="settings_feedback_share">Share your feedback</string>
+    <string name="settings_feedback_empty">Please write your feedback first.</string>
+    <string name="settings_no_share_app">No app is available to share feedback.</string>
+    <string name="settings_about_section">ABOUT</string>
+    <string name="settings_about">About us</string>
+    <string name="settings_about_message">FreshTrack helps you track product expiry dates, manage your shopping list, and use what you have before it goes to waste.</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_logout">Logout</string>
+    <string name="settings_guest_login">Log in or sign up</string>
+    <string name="settings_guest">Guest</string>
+    <string name="settings_guest_hint">Your products are saved on this device</string>
+    <string name="settings_user">FreshTrack user</string>
+    <string name="settings_signed_in">Signed in</string>
+    <string name="settings_edit_profile">Edit your profile name</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_name_required">Enter your name</string>
+    <string name="settings_name_saved">Profile name updated</string>
+    <string name="settings_profile_load_failed">Could not load your account details. Please try again.</string>
+    <string name="settings_profile_save_failed">Could not update your name. Please try again.</string>
+    <string name="settings_logout_question">Log out of FreshTrack?</string>
+    <string name="settings_logout_message">Your saved products will be here when you log in again.</string>
+    <string name="settings_logout_failed">Could not log out. Please try again.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_share">Share</string>
+    <string name="settings_done">Done</string>
+    <string name="settings_chevron">›</string>
+    <string-array name="settings_reminder_days">
+        <item>7 days before</item>
+        <item>3 days before</item>
+        <item>1 day before</item>
+        <item>On the expiry date</item>
+    </string-array>
+    <string name="settings_reminder_timing">Reminders will be scheduled around this time. Android may delay them to save battery.</string>
+    <string name="settings_notifications_blocked">Notifications are disabled for FreshTrack on this phone. Enable them in system settings to receive reminders.</string>
+    <string name="settings_open_system">Open settings</string>
+</resources>

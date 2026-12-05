@@ -171,7 +171,7 @@
             app:elevation="0dp"
             app:fabSize="mini"
             app:srcCompat="@android:drawable/ic_menu_send"
-            app:tint="@android:color/white" />
+            app:tint="@color/on_primary" />
     </LinearLayout>
 
 </LinearLayout>
