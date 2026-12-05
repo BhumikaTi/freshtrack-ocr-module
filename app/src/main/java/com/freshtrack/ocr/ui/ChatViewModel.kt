@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import com.freshtrack.ocr.LocalAnswer
 import com.freshtrack.ocr.LocalAsk
 import com.freshtrack.ocr.LocalAssistant
+import com.freshtrack.ocr.data.CategorySuggester
 import com.freshtrack.ocr.data.ChatContent
 import com.freshtrack.ocr.data.ChatMessage
 import com.freshtrack.ocr.data.ChatRepository
@@ -149,10 +150,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun finishLocal(id: Long, answer: LocalAnswer) {
-        pendingAction = answer.action
-        pendingAsk = answer.ask
-        showText(id, answer.text)
+    private suspend fun finishLocal(id: Long, answer: LocalAnswer) {
+        var shown = answer
+        if (LocalAssistant.needsCategory(answer)) {
+            val action = answer.action as LocalAction.AddProduct
+            val guess = CategorySuggester.suggest(getApplication<Application>(), action.name)
+            if (guess != null) shown = LocalAssistant.withCategory(answer, guess)
+        }
+        pendingAction = shown.action
+        pendingAsk = shown.ask
+        showText(id, shown.text)
     }
 
     private fun showText(id: Long, text: String) {
@@ -199,7 +206,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun userFirstName(): String? = try {
         val user = SupabaseClientProvider.client.auth.currentUserOrNull()
-        val saved = user?.userMetadata?.get("name")?.jsonPrimitive?.contentOrNull
+        val saved = listOf("full_name", "name", "display_name").firstNotNullOfOrNull { key ->
+            user?.userMetadata?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        }
         UserNames.firstName(saved, user?.email)
     } catch (e: Exception) {
         null

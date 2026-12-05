@@ -1,6 +1,7 @@
 package com.freshtrack.ocr
 
 import com.freshtrack.ocr.data.Product
+import com.freshtrack.ocr.data.ProductCategories
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -263,25 +264,52 @@ object LocalAssistant {
             ask = LocalAsk.Expiry(name, quantity)
         )
 
+    private fun locationFor(name: String, main: String, sub: String): String =
+        LocationGuesser.guess(name, if (main == "Food" || main == "Household") sub else main).orEmpty()
+
     private fun productConfirm(name: String, quantity: Int, date: LocalDate): LocalAnswer {
-        val category = CategoryGuesser.guess(name) ?: "Other"
-        val place = LocationGuesser.guess(name, category).orEmpty()
-        val shown = if (quantity > 1) "$quantity x \"$name\"" else "\"$name\""
-        val details = listOf(category, place).filter { it.isNotEmpty() }.joinToString(", ")
+        val guessed = CategoryGuesser.guess(name) ?: "Other"
+        val (main, sub) = ProductCategories.parse(guessed)
+        return addProductAnswer(
+            LocalAction.AddProduct(
+                name = name,
+                quantity = quantity,
+                expiryDate = ChatDates.format(date),
+                category = ProductCategories.pathOf(main, sub),
+                location = locationFor(name, main, sub)
+            ),
+            date
+        )
+    }
+
+    private fun addProductAnswer(action: LocalAction.AddProduct, date: LocalDate): LocalAnswer {
+        val shown = if (action.quantity > 1) "${action.quantity} x \"${action.name}\"" else "\"${action.name}\""
+        val details = listOf(ProductCategories.label(action.category), action.location)
+            .filter { it.isNotEmpty() }.joinToString(", ")
         val past = if (date.isBefore(LocalDate.now())) " (that date has already passed)" else ""
 
         return LocalAnswer(
             text = "Add $shown ($details) to your products, expiring ${date.format(DATE_FORMAT)}$past? " +
                     "Reply yes to confirm or no to cancel.",
-            action = LocalAction.AddProduct(
-                name = name,
-                quantity = quantity,
-                expiryDate = ChatDates.format(date),
-                category = category,
-                location = place
-            ),
+            action = action,
             precise = true
         )
+    }
+
+    fun needsCategory(answer: LocalAnswer): Boolean {
+        val action = answer.action as? LocalAction.AddProduct ?: return false
+        return ProductCategories.main(action.category) == "Other"
+    }
+
+    fun withCategory(answer: LocalAnswer, path: String): LocalAnswer {
+        val action = answer.action as? LocalAction.AddProduct ?: return answer
+        val date = ChatDates.parse(action.expiryDate, LocalDate.now()) ?: return answer
+        val (main, sub) = ProductCategories.parse(path)
+        val updated = action.copy(
+            category = ProductCategories.pathOf(main, sub),
+            location = action.location.ifEmpty { locationFor(action.name, main, sub) }
+        )
+        return addProductAnswer(updated, date)
     }
 
     private fun splitItem(text: String): Pair<Int, String>? {
@@ -504,18 +532,22 @@ object LocalAssistant {
     private fun category(q: String, ctx: LocalContext): LocalAnswer? {
         if (!CATEGORY_INTENT.containsMatchIn(q)) return null
 
-        val categories = ctx.products.map { it.category.trim() }
-            .filter { it.isNotEmpty() && !it.equals("other", ignoreCase = true) }
+        val names = ctx.products
+            .flatMap { ProductCategories.parse(it.category).toList() }
+            .filter { !it.equals("other", ignoreCase = true) }
             .distinct()
 
-        val hit = categories.firstOrNull { cat ->
-            val key = cat.lowercase()
+        val hit = names.firstOrNull { name ->
+            val key = name.lowercase()
             val singular = key.removeSuffix("s")
             Regex("""\b(?:${Regex.escape(key)}|${Regex.escape(singular)})s?\b""").containsMatchIn(q)
         } ?: return null
 
         val items = ctx.products
-            .filter { it.quantity > 0.0 && it.category.equals(hit, ignoreCase = true) }
+            .filter { p ->
+                val (main, sub) = ProductCategories.parse(p.category)
+                p.quantity > 0.0 && (main.equals(hit, ignoreCase = true) || sub.equals(hit, ignoreCase = true))
+            }
             .sortedBy { UseFirstSelector.parseExpiry(it.expiryDate) ?: LocalDate.MAX }
 
         return LocalAnswer(listProducts("Your ${hit.lowercase()}:", items, ctx.today), precise = true)

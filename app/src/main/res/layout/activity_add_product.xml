@@ -1,297 +1,293 @@
 <?xml version="1.0" encoding="utf-8"?>
 
-<androidx.constraintlayout.widget.ConstraintLayout
+<androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background_dark"
-    android:padding="24dp">
+    android:fillViewport="true">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnBack"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
-        android:layout_width="wrap_content"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="←  BACK"
-        android:textAllCaps="true"
-        android:textColor="@color/green_primary"
-        android:textSize="14sp"
-        android:fontFamily="sans"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        android:padding="24dp">
 
-    <TextView
-        android:id="@+id/tvAddProductTitle"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="42dp"
-        android:text="Add Product"
-        android:textColor="@color/text_primary"
-        android:textSize="32sp"
-        android:textStyle="bold"
-        android:fontFamily="sans"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/btnBack" />
-
-    <TextView
-        android:id="@+id/tvAddProductSubtitle"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Keep track of your product expiry dates."
-        android:textColor="@color/text_secondary"
-        android:textSize="15sp"
-        android:fontFamily="sans"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvAddProductTitle" />
-
-    <!-- Product Name -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/productNameInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="36dp"
-        android:hint="Product name"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvAddProductSubtitle">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etProductName"
-            android:layout_width="match_parent"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBack"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:inputType="textCapSentences"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp" />
+            android:text="←  BACK"
+            android:textAllCaps="true"
+            android:textColor="@color/green_primary"
+            android:textSize="14sp"
+            android:fontFamily="sans"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <!-- Main Category -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/categoryInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Category"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/productNameInputLayout">
-
-        <AutoCompleteTextView
-            android:id="@+id/actvCategory"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tvAddProductTitle"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:inputType="none"
+            android:layout_marginTop="42dp"
+            android:text="Add Product"
             android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp"
+            android:textSize="32sp"
+            android:textStyle="bold"
+            android:fontFamily="sans"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/btnBack" />
+
+        <TextView
+            android:id="@+id/tvAddProductSubtitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Keep track of your product expiry dates."
+            android:textColor="@color/text_secondary"
+            android:textSize="15sp"
+            android:fontFamily="sans"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvAddProductTitle" />
+
+        <!-- Product Name -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/productNameInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="36dp"
+            android:hint="Product name"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvAddProductSubtitle">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etProductName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textCapSentences"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Main Category -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/categoryInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Category"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/productNameInputLayout">
+
+            <AutoCompleteTextView
+                android:id="@+id/actvCategory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:popupBackground="@color/card_dark"
+                android:dropDownVerticalOffset="4dp"
+                android:popupElevation="8dp"/>
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Subcategory -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/subCategoryInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Subcategory"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/categoryInputLayout">
+
+            <AutoCompleteTextView
+                android:id="@+id/actvSubCategory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:popupBackground="@color/card_dark"
+                android:dropDownVerticalOffset="4dp"
+                android:popupElevation="8dp"/>
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Expiry Date -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/expiryDateInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Expiry date"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/subCategoryInputLayout">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etExpiryDate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="false"
+                android:inputType="none"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Scan the expiry date: camera | gallery.
+         Always visible. AddProductActivity adds right padding to the field
+         so typed dates do not run under the two icons. -->
+
+        <LinearLayout
+            android:id="@+id/expiryScanIcons"
+            android:layout_width="wrap_content"
+            android:layout_height="0dp"
+            android:layout_marginEnd="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="visible"
+            app:layout_constraintBottom_toBottomOf="@id/expiryDateInputLayout"
+            app:layout_constraintEnd_toEndOf="@id/expiryDateInputLayout"
+            app:layout_constraintTop_toTopOf="@id/expiryDateInputLayout">
+
+            <ImageButton
+                android:id="@+id/btnExpiryCamera"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Scan expiry date with camera"
+                android:src="@drawable/ic_expiry_camera"
+                app:tint="@color/text_primary" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="24dp"
+                android:background="@color/border_light" />
+
+            <ImageButton
+                android:id="@+id/btnExpiryGallery"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Pick expiry date photo from gallery"
+                android:src="@drawable/ic_expiry_gallery"
+                app:tint="@color/text_primary" />
+        </LinearLayout>
+
+        <!-- Location -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/locationInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Location"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/expiryDateInputLayout">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etLocation"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textCapSentences"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <!-- Quantity -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/quantityInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Quantity"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/locationInputLayout">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etQuantity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:maxLength="3"
+                android:text="1"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveProduct"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
             android:paddingTop="14dp"
             android:paddingBottom="14dp"
-            android:popupBackground="@color/card_dark"
-            android:dropDownVerticalOffset="4dp"
-            android:popupElevation="8dp"/>
+            android:text="SAVE PRODUCT"
+            android:textAllCaps="true"
+            android:textColor="@color/on_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/green_primary"
+            app:cornerRadius="16dp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/quantityInputLayout" />
 
-    </com.google.android.material.textfield.TextInputLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Subcategory -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/subCategoryInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Subcategory"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/categoryInputLayout">
-
-        <AutoCompleteTextView
-            android:id="@+id/actvSubCategory"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="none"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp"
-            android:paddingTop="14dp"
-            android:paddingBottom="14dp"
-            android:popupBackground="@color/card_dark"
-            android:dropDownVerticalOffset="4dp"
-            android:popupElevation="8dp"/>
-
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <!-- Expiry Date -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/expiryDateInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Expiry date"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/subCategoryInputLayout">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etExpiryDate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:clickable="true"
-            android:focusable="false"
-            android:inputType="none"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp" />
-
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <!-- Scan the expiry date: camera | gallery.
-     Always visible. AddProductActivity adds right padding to the field
-     so typed dates do not run under the two icons. -->
-
-    <LinearLayout
-        android:id="@+id/expiryScanIcons"
-        android:layout_width="wrap_content"
-        android:layout_height="0dp"
-        android:layout_marginEnd="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="@id/expiryDateInputLayout"
-        app:layout_constraintEnd_toEndOf="@id/expiryDateInputLayout"
-        app:layout_constraintTop_toTopOf="@id/expiryDateInputLayout">
-
-        <ImageButton
-            android:id="@+id/btnExpiryCamera"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Scan expiry date with camera"
-            android:src="@drawable/ic_expiry_camera"
-            app:tint="@color/text_primary" />
-
-        <View
-            android:layout_width="1dp"
-            android:layout_height="24dp"
-            android:background="@color/border_light" />
-
-        <ImageButton
-            android:id="@+id/btnExpiryGallery"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Pick expiry date photo from gallery"
-            android:src="@drawable/ic_expiry_gallery"
-            app:tint="@color/text_primary" />
-    </LinearLayout>
-
-    <!-- Location -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/locationInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Location"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/expiryDateInputLayout">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etLocation"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="textCapSentences"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp" />
-
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <!-- Quantity -->
-
-    <com.google.android.material.textfield.TextInputLayout
-        android:id="@+id/quantityInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:hint="Quantity"
-        app:boxBackgroundColor="@color/card_dark"
-        app:boxStrokeColor="@color/green_primary"
-        app:hintTextColor="@color/text_secondary"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/locationInputLayout">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etQuantity"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:inputType="number"
-            android:maxLength="3"
-            android:text="1"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
-            android:textSize="16sp" />
-
-    </com.google.android.material.textfield.TextInputLayout>
-
-    <TextView
-        android:id="@+id/tvDateHint"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="Tap the field above to select a date."
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/quantityInputLayout" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnSaveProduct"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
-        android:paddingTop="14dp"
-        android:paddingBottom="14dp"
-        android:text="SAVE PRODUCT"
-        android:textAllCaps="true"
-        android:textColor="@color/on_primary"
-        android:textSize="15sp"
-        android:textStyle="bold"
-        app:backgroundTint="@color/green_primary"
-        app:cornerRadius="16dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tvDateHint" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.core.widget.NestedScrollView>

@@ -19,11 +19,14 @@ import com.freshtrack.ocr.LocationGuesser
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
+import com.freshtrack.ocr.data.CategorySuggester
 import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class AddProductActivity : AppCompatActivity() {
@@ -141,16 +144,6 @@ class AddProductActivity : AppCompatActivity() {
                 actvSubCategory.text.toString().trim()
             )
 
-            fun autofillCategory() {
-                val current = currentCategory()
-                if (current != ProductCategories.pathOf("Other", "Other") && current != suggestedCategory) return
-                val guess = CategoryGuesser.guess(etProductName.text?.toString()) ?: return
-                val (main, sub) = ProductCategories.parse(guess)
-                actvCategory.setText(main, false)
-                refreshSubCategories(main, sub)
-                suggestedCategory = ProductCategories.pathOf(main, sub)
-            }
-
             fun autofillLocation() {
                 val current = etLocation.text?.toString().orEmpty().trim()
                 if (current.isNotEmpty() && current != suggestedLocation) return
@@ -168,6 +161,44 @@ class AddProductActivity : AppCompatActivity() {
                     suggestedLocation = null
                 }
                 settingLocation = false
+            }
+
+            var aiJob: Job? = null
+
+            fun applyCategoryGuess(guess: String) {
+                val current = currentCategory()
+                if (current != ProductCategories.pathOf("Other", "Other") && current != suggestedCategory) return
+                val (main, sub) = ProductCategories.parse(guess)
+                actvCategory.setText(main, false)
+                refreshSubCategories(main, sub)
+                suggestedCategory = ProductCategories.pathOf(main, sub)
+            }
+
+            fun clearSuggestedCategory() {
+                if (suggestedCategory == null || currentCategory() != suggestedCategory) return
+                actvCategory.setText("Other", false)
+                refreshSubCategories("Other", "Other")
+                suggestedCategory = null
+            }
+
+            fun autofillCategory() {
+                aiJob?.cancel()
+                val name = etProductName.text?.toString().orEmpty()
+                val local = CategoryGuesser.guess(name)
+                if (local != null) {
+                    applyCategoryGuess(local)
+                    return
+                }
+                clearSuggestedCategory()
+                autofillLocation()
+                aiJob = lifecycleScope.launch {
+                    delay(900)
+                    val guess = CategorySuggester.suggest(applicationContext, name) ?: return@launch
+                    if (etProductName.text?.toString() != name) return@launch
+                    applyCategoryGuess(guess)
+                    val place = etLocation.text?.toString().orEmpty().trim()
+                    if (place.isEmpty() || place == suggestedLocation) autofillLocation()
+                }
             }
 
             etProductName.addTextChangedListener(object : TextWatcher {

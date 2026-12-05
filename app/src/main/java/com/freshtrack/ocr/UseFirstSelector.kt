@@ -1,6 +1,7 @@
 package com.freshtrack.ocr
 
 import com.freshtrack.ocr.data.Product
+import com.freshtrack.ocr.data.ProductCategories
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.YearMonth
@@ -138,8 +139,8 @@ object UseFirstSelector {
     }
 
     fun isFood(category: String): Boolean {
-        val key = category.trim().lowercase()
-        return key !in NOT_FOOD
+        val main = ProductCategories.main(category).lowercase()
+        return main == "food" || main == "other"
     }
 
     fun urgencyOf(daysLeft: Int): Urgency = when {
@@ -165,7 +166,7 @@ object UseFirstSelector {
     }
 
     private fun freshnessRank(category: String): Int {
-        val index = FOOD_ORDER.indexOf(category.trim().lowercase())
+        val index = FOOD_ORDER.indexOf(ProductCategories.parse(category).second.lowercase())
         return if (index >= 0) index else FOOD_ORDER.size
     }
 }
