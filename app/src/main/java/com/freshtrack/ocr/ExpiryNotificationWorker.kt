@@ -22,11 +22,20 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 
 class ExpiryNotificationWorker(
     appContext: Context,
     workerParams: WorkerParameters
 ) : CoroutineWorker(appContext, workerParams) {
+
+    override suspend fun doWork(): Result {
+        ExpiryNotifier(applicationContext).run()
+        return Result.success()
+    }
+}
+
+class ExpiryNotifier(private val applicationContext: Context) {
 
     companion object {
         private const val CHANNEL_ID = "expiry_notifications"
@@ -34,21 +43,19 @@ class ExpiryNotificationWorker(
 
     }
 
-    override suspend fun doWork(): Result {
+    suspend fun run() {
 
         createNotificationChannel()
 
-        GuestSession.restore(applicationContext)
-        SupabaseClientProvider.client.auth.awaitInitialization()
-
-        // Get currently logged-in user's ID.
-        val userId = CurrentUserProvider.getUserId()
-            ?: return Result.success()
+        val userId = ReminderSettings.activeUserId(applicationContext) ?: run {
+            GuestSession.restore(applicationContext)
+            withTimeoutOrNull(5000) { SupabaseClientProvider.client.auth.awaitInitialization() }
+            CurrentUserProvider.getUserId()
+        } ?: return
 
         val database =
             ProductDatabase.getDatabase(applicationContext)
 
-        // Fetch only this user's products.
         val products =
             database.productDao().getAllProducts(userId)
 
@@ -77,7 +84,6 @@ class ExpiryNotificationWorker(
             }
         }
 
-        return Result.success()
     }
 
     @SuppressLint("MissingPermission")
@@ -87,7 +93,6 @@ class ExpiryNotificationWorker(
         userId: String
     ) {
 
-        // Include user ID to keep account reminders separate.
         val preferenceKey =
             "notification_${userId}_${product.id}_${product.expiryDate}_$daysRemaining"
 
@@ -97,7 +102,6 @@ class ExpiryNotificationWorker(
                 Context.MODE_PRIVATE
             )
 
-        // Prevent the same reminder from being sent more than once.
         if (preferences.getBoolean(preferenceKey, false)) {
             return
         }
@@ -134,7 +138,6 @@ class ExpiryNotificationWorker(
                 .setAutoCancel(true)
                 .build()
 
-        // Check notification permission before sending.
         if (
             android.os.Build.VERSION.SDK_INT >=
             android.os.Build.VERSION_CODES.TIRAMISU &&
@@ -146,7 +149,6 @@ class ExpiryNotificationWorker(
             return
         }
 
-        // Use a user-specific notification ID.
         val notificationId =
             31 * (31 * userId.hashCode() + product.id) +
                     daysRemaining.toInt()
@@ -206,7 +208,6 @@ class ExpiryNotificationWorker(
                     ignoreCase = true
                 )
 
-        // dd/MM/yyyy
         try {
             return LocalDate.parse(
                 cleaned,
@@ -215,7 +216,6 @@ class ExpiryNotificationWorker(
         } catch (_: DateTimeParseException) {
         }
 
-        // dd MMM yyyy
         try {
             return LocalDate.parse(
                 cleaned,
@@ -227,7 +227,6 @@ class ExpiryNotificationWorker(
         } catch (_: DateTimeParseException) {
         }
 
-        // dd MMMM yyyy
         try {
             return LocalDate.parse(
                 cleaned,
@@ -239,8 +238,6 @@ class ExpiryNotificationWorker(
         } catch (_: DateTimeParseException) {
         }
 
-        // MM/yyyy
-        // Treat as the last day of that month.
         try {
             val parts = cleaned.split("/")
 
@@ -258,8 +255,6 @@ class ExpiryNotificationWorker(
         } catch (_: Exception) {
         }
 
-        // MMM yyyy
-        // Treat as the last day of that month.
         try {
             val formatter =
                 DateTimeFormatter.ofPattern(

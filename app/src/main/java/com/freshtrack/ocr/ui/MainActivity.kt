@@ -319,6 +319,7 @@ class MainActivity : AppCompatActivity() {
     private fun logoutUser() {
         lifecycleScope.launch {
             try {
+                ReminderSettings.cancelAll(this@MainActivity)
                 if (GuestSession.isGuestActive) {
                     // Guest has no account to sign out of. Just end guest mode.
                     GuestSession.clear(this@MainActivity)

@@ -41,15 +41,37 @@ object ReminderSettings {
         return if (today.isAfter(now)) today else today.plusDays(1)
     }
 
+    private fun schedulePrefs(context: Context) =
+        context.getSharedPreferences("freshtrack_reminder_schedule", Context.MODE_PRIVATE)
+
+    fun activeUserId(context: Context): String? =
+        schedulePrefs(context).getString("user_id", null)?.takeIf { it.isNotBlank() }
+
+    fun rearm(context: Context) {
+        val userId = activeUserId(context) ?: return
+        if (days(context, userId).isEmpty()) return
+        ExpiryAlarm.arm(context, hour(context, userId), minute(context, userId))
+    }
+
+    fun cancelAll(context: Context) {
+        val app = context.applicationContext
+        ExpiryAlarm.cancel(app)
+        WorkManager.getInstance(app).cancelUniqueWork(WORK_NAME)
+        schedulePrefs(app).edit().remove("user_id").remove("signature").apply()
+    }
+
     fun schedule(context: Context) {
         val userId = CurrentUserProvider.getUserId() ?: return
         val manager = WorkManager.getInstance(context.applicationContext)
+        schedulePrefs(context).edit().putString("user_id", userId).apply()
         if (days(context, userId).isEmpty()) {
             manager.cancelUniqueWork(WORK_NAME)
+            ExpiryAlarm.cancel(context)
             return
         }
         val hour = hour(context, userId)
         val minute = minute(context, userId)
+        ExpiryAlarm.arm(context, hour, minute)
         val signature = "$userId:$hour:$minute"
         val schedulingPrefs = context.getSharedPreferences("freshtrack_reminder_schedule", Context.MODE_PRIVATE)
         val changed = schedulingPrefs.getString("signature", null) != signature

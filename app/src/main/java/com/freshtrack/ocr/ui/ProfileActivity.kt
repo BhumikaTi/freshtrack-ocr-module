@@ -351,6 +351,7 @@ class ProfileActivity : AppCompatActivity() {
         button.isEnabled = false
         lifecycleScope.launch {
             try {
+                ReminderSettings.cancelAll(this@ProfileActivity)
                 withContext(Dispatchers.IO) { SupabaseAuthRepository().logout() }
                 GuestSession.clear(this@ProfileActivity)
                 startActivity(Intent(this@ProfileActivity, WelcomeActivity::class.java).apply {
