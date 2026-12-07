@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.CategoryGuesser
 import com.freshtrack.ocr.LocationGuesser
+import com.freshtrack.ocr.QuantityUnits
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
@@ -35,6 +36,7 @@ class AddProductActivity : AppCompatActivity() {
     private lateinit var etExpiryDate: TextInputEditText
     private lateinit var etLocation: TextInputEditText
     private lateinit var etQuantity: TextInputEditText
+    private lateinit var actvUnit: AutoCompleteTextView
     private lateinit var actvCategory: AutoCompleteTextView
     private lateinit var actvSubCategory: AutoCompleteTextView
     private lateinit var productDao: ProductDao
@@ -82,6 +84,9 @@ class AddProductActivity : AppCompatActivity() {
         etExpiryDate = findViewById(R.id.etExpiryDate)
         etLocation = findViewById(R.id.etLocation)
         etQuantity = findViewById(R.id.etQuantity)
+        actvUnit = findViewById(R.id.actvUnit)
+        actvUnit.setAdapter(ArrayAdapter(this, R.layout.item_category_dropdown, QuantityUnits.labels()))
+        actvUnit.setText(QuantityUnits.labelFor(QuantityUnits.DEFAULT), false)
         actvCategory = findViewById(R.id.actvCategory)
         actvSubCategory = findViewById(R.id.actvSubCategory)
 
@@ -235,10 +240,8 @@ class AddProductActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 val userId = CurrentUserProvider.getUserId() ?: return@launch
                 val current = productDao.getProductById(editingId, userId) ?: return@launch
-                etQuantity.setText(
-                    if (current.quantity % 1.0 == 0.0) current.quantity.toInt().toString()
-                    else current.quantity.toString()
-                )
+                etQuantity.setText(QuantityUnits.number(current.quantity))
+                actvUnit.setText(QuantityUnits.labelFor(current.quantityUnit), false)
             }
         }
 
@@ -325,10 +328,11 @@ class AddProductActivity : AppCompatActivity() {
         val mainCategory = actvCategory.text.toString().trim()
         val subCategory = actvSubCategory.text.toString().trim()
 
-        val quantity = etQuantity.text.toString().trim().toIntOrNull()
+        val quantity = QuantityUnits.parse(etQuantity.text.toString())
+        val unitCode = QuantityUnits.codeFor(actvUnit.text.toString().trim())
 
-        if (quantity == null || quantity < 1) {
-            etQuantity.error = "Enter 1 or more"
+        if (quantity == null) {
+            etQuantity.error = "Enter a number above 0"
             return
         }
 
@@ -380,7 +384,8 @@ class AddProductActivity : AppCompatActivity() {
                     barcode = barcode,
                     imageUrl = imageUrl,
                     userId = userId,
-                    quantity = quantity.toDouble()
+                    quantity = quantity,
+                    quantityUnit = unitCode
                 )
 
                 productDao.insertProduct(product)
@@ -408,7 +413,8 @@ class AddProductActivity : AppCompatActivity() {
                     expiryDate = expiryDate,
                     location = location,
                     category = category,
-                    quantity = quantity.toDouble(),
+                    quantity = quantity,
+                    quantityUnit = unitCode,
                     updatedAt = System.currentTimeMillis()
                 )
 

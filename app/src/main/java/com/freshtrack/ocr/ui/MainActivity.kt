@@ -688,7 +688,7 @@ class MainActivity : AppCompatActivity() {
                 val userId = CurrentUserProvider.getUserId()
                 if (userId.isNullOrBlank()) return@launch
 
-                val result = StockRules.consume(product.quantity)
+                val result = StockRules.consume(product.quantity, com.freshtrack.ocr.QuantityUnits.step(product.quantityUnit))
                 if (result.consumed <= 0.0) return@launch
 
                 val now = System.currentTimeMillis()
@@ -718,7 +718,7 @@ class MainActivity : AppCompatActivity() {
                 val name = product.productName
                 val message =
                     if (result.usedUp) "\"$name\" used up"
-                    else "Used one \"$name\" (${formatQuantity(result.remaining)} left)"
+                    else "Used one \"$name\" (${com.freshtrack.ocr.QuantityUnits.format(result.remaining, product.quantityUnit)} left)"
 
                 Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG)
                     .setAction("UNDO") {
@@ -758,7 +758,9 @@ class MainActivity : AppCompatActivity() {
 
     /** " · 3 in stock" when there is more than one, otherwise nothing. */
     private fun stockSuffix(product: Product): String =
-        if (product.quantity > 1.0) "  ·  ${formatQuantity(product.quantity)} in stock" else ""
+        if (com.freshtrack.ocr.QuantityUnits.showStock(product.quantity, product.quantityUnit))
+            "  ·  ${com.freshtrack.ocr.QuantityUnits.format(product.quantity, product.quantityUnit)} in stock"
+        else ""
 
     private fun formatQuantity(value: Double): String =
         if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.getDefault(), "%.2f", value)

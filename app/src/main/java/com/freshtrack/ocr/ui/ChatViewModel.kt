@@ -9,10 +9,13 @@ import com.freshtrack.ocr.auth.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import com.freshtrack.ocr.ChatIntentParser
 import com.freshtrack.ocr.LocalAnswer
 import com.freshtrack.ocr.LocalAsk
 import com.freshtrack.ocr.LocalAssistant
+import com.freshtrack.ocr.data.AIResult
 import com.freshtrack.ocr.data.CategorySuggester
+import com.freshtrack.ocr.data.GeminiAIService
 import com.freshtrack.ocr.data.ChatContent
 import com.freshtrack.ocr.data.ChatMessage
 import com.freshtrack.ocr.data.ChatRepository
@@ -20,11 +23,13 @@ import com.freshtrack.ocr.data.ChatResult
 import com.freshtrack.ocr.data.ChatRole
 import com.freshtrack.ocr.data.GeminiPart
 import com.freshtrack.ocr.data.ProductDatabase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ChatRepository(
@@ -94,6 +99,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     finishLocal(loading.id, answer)
                     return@launch
                 }
+                if (ask is LocalAsk.Expiry || ask is LocalAsk.Destination) {
+                    val understood = understandWithAi(clean, ctx.today, ask)
+                    if (understood != null) {
+                        finishLocal(loading.id, understood)
+                        return@launch
+                    }
+                }
             }
 
             val action = pendingAction
@@ -116,6 +128,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val local = LocalAssistant.reply(clean, ctx)
+            if (local?.action == null && ChatIntentParser.looksLikeAdd(clean)) {
+                val understood = understandWithAi(clean, ctx.today, null)
+                if (understood != null) {
+                    finishLocal(loading.id, understood)
+                    return@launch
+                }
+            }
             if (local != null && (local.precise || local.action != null || local.ask != null)) {
                 finishLocal(loading.id, local)
                 return@launch
@@ -147,6 +166,33 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
             _sending.value = false
+        }
+    }
+
+    private suspend fun understandWithAi(text: String, today: java.time.LocalDate, ask: LocalAsk?): LocalAnswer? {
+        if (!AiScanSettings.isOnline(getApplication<Application>())) return null
+        val pendingName = when (ask) {
+            is LocalAsk.Expiry -> ask.name
+            is LocalAsk.Destination -> ask.name
+            else -> null
+        }
+        return try {
+            val result = withTimeout(8000L) {
+                GeminiAIService().generate(ChatIntentParser.prompt(text, today, pendingName))
+            }
+            if (result !is AIResult.Text) return null
+            var intent = ChatIntentParser.parse(result.text, today, pendingName) ?: return null
+            if (ask is LocalAsk.Expiry && intent.quantity == 1 && intent.name.equals(ask.name, true)) {
+                intent = intent.copy(quantity = ask.quantity)
+            }
+            if (ask is LocalAsk.Destination && intent.quantity == 1 && intent.name.equals(ask.name, true)) {
+                intent = intent.copy(quantity = ask.quantity)
+            }
+            LocalAssistant.fromIntent(intent, repository.loadLocalContext())
+        } catch (e: CancellationException) {
+            if (e is kotlinx.coroutines.TimeoutCancellationException) null else throw e
+        } catch (e: Exception) {
+            null
         }
     }
 

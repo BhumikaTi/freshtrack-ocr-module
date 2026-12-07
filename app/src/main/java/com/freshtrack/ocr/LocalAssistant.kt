@@ -190,7 +190,21 @@ object LocalAssistant {
         """\s+(?:to|in|into|on|at)\s+(?:my |the |our )?(?:(shopping|grocery|groceries|buy|cart)(?: list)?|(products?|inventory|pantry|stock|tracker|items?)(?: list)?|(list))$"""
     )
 
-    private fun addSomething(q: String, ctx: LocalContext): LocalAnswer? {
+    private val QTY_CLAUSE = Regex(
+        """\s*(?:,|and|with)?\s*\b(?:quantity|qty|count|amount)\s*(?:is|=|:|of)?\s*(\d{1,3})\b"""
+    )
+
+    private fun addSomething(original: String, ctx: LocalContext): LocalAnswer? {
+        var q = original
+        var givenQty: Int? = null
+        QTY_CLAUSE.find(q)?.let { m ->
+            givenQty = m.groupValues[1].toIntOrNull()?.coerceIn(1, 99)
+            q = (q.substring(0, m.range.first) + " " + q.substring(m.range.last + 1)).replace(Regex("\\s+"), " ").trim()
+        }
+        return addSomethingInner(q, ctx, givenQty)
+    }
+
+    private fun addSomethingInner(q: String, ctx: LocalContext, qtyOverride: Int?): LocalAnswer? {
         listOf(
             Regex("""^(?:i |we )?(?:need|want) to buy\s+(.+)$"""),
             Regex("""^(?:remind me to )?buy\s+(.+)$"""),
@@ -198,13 +212,15 @@ object LocalAssistant {
             Regex("""^(.+?)\s+(?:shopping|grocery) list (?:me|mein|mai)\s+(?:add|daal|dal|likh)\w*(?:\s+\w+)?$""")
         ).forEach { pattern ->
             val raw = pattern.find(q)?.groupValues?.get(1) ?: return@forEach
-            val (quantity, name) = splitItem(raw) ?: return null
+            val (quantity0, name) = splitItem(raw) ?: return null
+            val quantity = qtyOverride ?: quantity0
             return shoppingConfirm(name, quantity)
         }
 
         Regex("""^(.+?)\s+(?:my |the )?(products?|inventory|stock|pantry|tracker)(?: list)?\s+(?:me|mein|mai)\s+(?:add|daal|dal|likh)\w*(?:\s+\w+)?$""")
             .find(q)?.let { m ->
-                val (quantity, name) = splitItem(m.groupValues[1]) ?: return null
+                val (quantity0, name) = splitItem(m.groupValues[1]) ?: return null
+                val quantity = qtyOverride ?: quantity0
                 return productFlow(name, quantity, null, ctx)
             }
 
@@ -227,7 +243,8 @@ object LocalAssistant {
             rest = rest.substring(0, m.range.first).trim()
         }
 
-        val (quantity, name) = splitItem(rest) ?: return null
+        val (quantity0, name) = splitItem(rest) ?: return null
+        val quantity = qtyOverride ?: quantity0
         val date = expiryText?.let { ChatDates.parse(it, ctx.today) }
 
         return when {
@@ -235,13 +252,23 @@ object LocalAssistant {
             kind == Dest.PRODUCTS -> productFlow(name, quantity, date, ctx)
             date != null -> productFlow(name, quantity, date, ctx)
             expiryText != null -> productFlow(name, quantity, null, ctx)
-            else -> LocalAnswer(
-                text = "Add \"$name\" to your shopping list, or to your products so I can track its " +
-                        "expiry date? Reply \"shopping\" or \"products\".",
-                precise = true,
-                ask = LocalAsk.Destination(name, quantity, null)
-            )
+            else -> destinationAsk(name, quantity)
         }
+    }
+
+    private fun destinationAsk(name: String, quantity: Int): LocalAnswer = LocalAnswer(
+        text = "Add \"$name\" to your shopping list, or to your products so I can track its " +
+                "expiry date? Reply \"shopping\" or \"products\".",
+        precise = true,
+        ask = LocalAsk.Destination(name, quantity, null)
+    )
+
+    fun fromIntent(intent: ChatIntent, ctx: LocalContext): LocalAnswer = when (intent.kind) {
+        ChatIntent.Kind.PRODUCT -> productFlow(intent.name, intent.quantity, intent.expiry, ctx)
+        ChatIntent.Kind.SHOPPING -> shoppingConfirm(intent.name, intent.quantity)
+        ChatIntent.Kind.ITEM ->
+            if (intent.expiry != null) productFlow(intent.name, intent.quantity, intent.expiry, ctx)
+            else destinationAsk(intent.name, intent.quantity)
     }
 
     private enum class Dest { SHOPPING, PRODUCTS, GENERIC, NONE }

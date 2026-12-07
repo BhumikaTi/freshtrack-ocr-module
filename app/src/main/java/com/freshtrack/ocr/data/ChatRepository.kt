@@ -93,7 +93,7 @@ class ChatRepository(
                     if (product == null || product.deletedAt != null) {
                         return@withContext "I couldn't find that product any more."
                     }
-                    val result = StockRules.consume(product.quantity)
+                    val result = StockRules.consume(product.quantity, com.freshtrack.ocr.QuantityUnits.step(product.quantityUnit))
                     if (result.consumed <= 0.0) return@withContext "Nothing left to use."
 
                     productDao.updateProduct(

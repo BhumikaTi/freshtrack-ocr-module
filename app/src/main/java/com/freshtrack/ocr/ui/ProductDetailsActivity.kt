@@ -135,8 +135,7 @@ class ProductDetailsActivity : AppCompatActivity() {
                         if (product.location.isBlank()) "Not specified" else product.location
 
                     findViewById<TextView>(R.id.tvQuantity).text =
-                        if (product.quantity % 1.0 == 0.0) product.quantity.toInt().toString()
-                        else String.format(java.util.Locale.getDefault(), "%.2f", product.quantity)
+                        com.freshtrack.ocr.QuantityUnits.format(product.quantity, product.quantityUnit)
 
 
                     // -------------------------
