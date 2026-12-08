@@ -20,5 +20,6 @@ data class Product(
     val quantity: Double = 1.0,
     val quantityUnit: String = "unit",
     val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val reminderDaysBefore: Int? = null
 )

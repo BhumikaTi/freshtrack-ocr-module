@@ -1,15 +1,12 @@
 package com.freshtrack.ocr.ui
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -25,18 +22,19 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.freshtrack.ocr.ReminderSettings
 import com.freshtrack.ocr.AppTheme
 import com.freshtrack.ocr.ExpiredItem
+import com.freshtrack.ocr.QuantityUnits
 import com.freshtrack.ocr.R
+import com.freshtrack.ocr.ReminderSettings
+import com.freshtrack.ocr.StockRules
 import com.freshtrack.ocr.Urgency
 import com.freshtrack.ocr.UseFirstItem
 import com.freshtrack.ocr.UseFirstSelector
+import com.freshtrack.ocr.WasteStats
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.auth.GuestSession
 import com.freshtrack.ocr.auth.SupabaseAuthRepository
-import com.freshtrack.ocr.StockRules
-import com.freshtrack.ocr.WasteStats
 import com.freshtrack.ocr.data.ConsumptionEvent
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
@@ -688,7 +686,7 @@ class MainActivity : AppCompatActivity() {
                 val userId = CurrentUserProvider.getUserId()
                 if (userId.isNullOrBlank()) return@launch
 
-                val result = StockRules.consume(product.quantity, com.freshtrack.ocr.QuantityUnits.step(product.quantityUnit))
+                val result = StockRules.consume(product.quantity, QuantityUnits.step(product.quantityUnit))
                 if (result.consumed <= 0.0) return@launch
 
                 val now = System.currentTimeMillis()
@@ -718,7 +716,7 @@ class MainActivity : AppCompatActivity() {
                 val name = product.productName
                 val message =
                     if (result.usedUp) "\"$name\" used up"
-                    else "Used one \"$name\" (${com.freshtrack.ocr.QuantityUnits.format(result.remaining, product.quantityUnit)} left)"
+                    else "Used one \"$name\" (${QuantityUnits.format(result.remaining, product.quantityUnit)} left)"
 
                 Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG)
                     .setAction("UNDO") {
@@ -758,8 +756,8 @@ class MainActivity : AppCompatActivity() {
 
     /** " · 3 in stock" when there is more than one, otherwise nothing. */
     private fun stockSuffix(product: Product): String =
-        if (com.freshtrack.ocr.QuantityUnits.showStock(product.quantity, product.quantityUnit))
-            "  ·  ${com.freshtrack.ocr.QuantityUnits.format(product.quantity, product.quantityUnit)} in stock"
+        if (QuantityUnits.showStock(product.quantity, product.quantityUnit))
+            "  ·  ${QuantityUnits.format(product.quantity, product.quantityUnit)} in stock"
         else ""
 
     private fun formatQuantity(value: Double): String =
@@ -914,7 +912,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val quantity = TextView(this).apply {
-            text = "Quantity: ${item.quantity}"
+            text = "Quantity: ${QuantityUnits.format(item.quantity, item.quantityUnit)}"
             textSize = 12f
             setPadding(0, dp(3), 0, 0)
             setTextColor(getColor(R.color.text_secondary))
@@ -951,130 +949,10 @@ class MainActivity : AppCompatActivity() {
     // ---------- ADD SHOPPING ITEM ----------
 
     private fun showAddShoppingItemDialog() {
-
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+        AddShoppingItemDialog.show(this) {
+            loadShoppingPreview()
+            syncWithCloud()
         }
-
-        val nameLabel = TextView(this).apply {
-            text = "Item name"
-            textSize = 14f
-            setTextColor(getColor(R.color.text_primary))
-        }
-
-        val nameInput = EditText(this).apply {
-            hint = "e.g. Milk, Bread, Rice"
-            isSingleLine = true
-            textSize = 16f
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_secondary))
-        }
-
-        val quantityLabel = TextView(this).apply {
-            text = "Quantity"
-            textSize = 14f
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, dp(12), 0, 0)
-        }
-
-        val quantityInput = EditText(this).apply {
-            hint = "Enter quantity"
-            setText("1")
-            inputType = InputType.TYPE_CLASS_NUMBER
-            isSingleLine = true
-            textSize = 16f
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_secondary))
-        }
-
-        form.addView(nameLabel)
-        form.addView(nameInput)
-        form.addView(quantityLabel)
-        form.addView(quantityInput)
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Add shopping item")
-            .setView(form)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save item", null)
-            .create()
-
-        dialog.setOnShowListener {
-
-            dialog.window?.setBackgroundDrawableResource(
-                R.color.card_dark
-            )
-
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                .setTextColor(getColor(R.color.green_primary))
-
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(getColor(R.color.green_primary))
-
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener {
-
-                    val name = nameInput.text.toString().trim()
-
-                    val quantity =
-                        quantityInput.text.toString().toIntOrNull()
-
-                    if (name.isBlank()) {
-                        nameInput.error = "Enter an item name"
-                        return@setOnClickListener
-                    }
-
-                    if (quantity == null || quantity < 1) {
-                        quantityInput.error =
-                            "Enter a quantity of at least 1"
-                        return@setOnClickListener
-                    }
-
-                    lifecycleScope.launch {
-                        try {
-                            val userId =
-                                CurrentUserProvider.getUserId()
-
-                            if (userId.isNullOrBlank()) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "Please log in again.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@launch
-                            }
-
-                            database.shoppingItemDao().insertItem(
-                                ShoppingItem(
-                                    itemName = name,
-                                    quantity = quantity,
-                                    userId = userId
-                                )
-                            )
-
-                            dialog.dismiss()
-                            loadShoppingPreview()
-                            syncWithCloud()
-
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Shopping item added",
-                                Toast.LENGTH_SHORT
-                            ).show()
-
-                        } catch (exception: Exception) {
-                            Toast.makeText(
-                                this@MainActivity,
-                                "Couldn't save item",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                }
-        }
-
-        dialog.show()
     }
 
     // ---------- NOTIFICATIONS ----------

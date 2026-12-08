@@ -22,7 +22,8 @@ data class RemoteProduct(
     @SerialName("quantity") val quantity: Double,
     @SerialName("quantity_unit") val quantityUnit: String,
     @SerialName("updated_at") val updatedAt: String,
-    @SerialName("deleted_at") val deletedAt: String? = null
+    @SerialName("deleted_at") val deletedAt: String? = null,
+    @SerialName("reminder_days_before") val reminderDaysBefore: Int? = null
 )
 
 @Serializable
@@ -30,7 +31,8 @@ data class RemoteShoppingItem(
     @SerialName("id") val syncId: String,
     @SerialName("user_id") val userId: String,
     @SerialName("item_name") val itemName: String,
-    @SerialName("quantity") val quantity: Int,
+    @SerialName("quantity") val quantity: Double,
+    @SerialName("quantity_unit") val quantityUnit: String = "unit",
     @SerialName("category") val category: String,
     @SerialName("is_purchased") val isPurchased: Boolean,
     @SerialName("inventory_transferred") val inventoryTransferred: Boolean,
@@ -71,7 +73,8 @@ fun Product.toRemote(): RemoteProduct = RemoteProduct(
     quantity = quantity,
     quantityUnit = quantityUnit,
     updatedAt = updatedAt.toIsoTimestamp(),
-    deletedAt = deletedAt?.toIsoTimestamp()
+    deletedAt = deletedAt?.toIsoTimestamp(),
+    reminderDaysBefore = reminderDaysBefore
 )
 
 fun ShoppingItem.toRemote(): RemoteShoppingItem = RemoteShoppingItem(
@@ -79,6 +82,7 @@ fun ShoppingItem.toRemote(): RemoteShoppingItem = RemoteShoppingItem(
     userId = userId,
     itemName = itemName,
     quantity = quantity,
+    quantityUnit = quantityUnit,
     category = category,
     isPurchased = isPurchased,
     inventoryTransferred = inventoryTransferred,
@@ -111,13 +115,15 @@ fun RemoteProduct.toLocal(existingId: Int = 0): Product = Product(
     quantity = quantity,
     quantityUnit = quantityUnit,
     updatedAt = updatedAt.toEpochMillis(),
-    deletedAt = deletedAt?.toEpochMillis()
+    deletedAt = deletedAt?.toEpochMillis(),
+    reminderDaysBefore = reminderDaysBefore
 )
 
 fun RemoteShoppingItem.toLocal(existingId: Int = 0): ShoppingItem = ShoppingItem(
     id = existingId,
     itemName = itemName,
     quantity = quantity,
+    quantityUnit = quantityUnit,
     category = category,
     isPurchased = isPurchased,
     inventoryTransferred = inventoryTransferred,

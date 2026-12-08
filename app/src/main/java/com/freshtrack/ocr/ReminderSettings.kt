@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit
 
 object ReminderSettings {
     private const val WORK_NAME = "expiry_notification_work"
+    const val MAX_CUSTOM_DAYS = 3650
     val availableDays = listOf(7, 3, 1, 0)
 
     private fun prefs(context: Context, userId: String) =
@@ -18,7 +19,10 @@ object ReminderSettings {
 
     fun days(context: Context, userId: String): Set<Int> =
         prefs(context, userId).getStringSet("days", setOf("7", "3", "1", "0"))
-            .orEmpty().mapNotNull { it.toIntOrNull() }.filter { it in availableDays }.toSet()
+            .orEmpty()
+            .mapNotNull { it.toIntOrNull() }
+            .filter { it in 0..MAX_CUSTOM_DAYS }
+            .toSet()
 
     fun hour(context: Context, userId: String): Int =
         prefs(context, userId).getInt("hour", 9).coerceIn(0, 23)
@@ -27,13 +31,32 @@ object ReminderSettings {
         prefs(context, userId).getInt("minute", 0).coerceIn(0, 59)
 
     fun saveDays(context: Context, userId: String, days: Set<Int>) {
-        prefs(context, userId).edit().putStringSet("days", days.map { it.toString() }.toSet()).apply()
+        val valid = days.filter { it in 0..MAX_CUSTOM_DAYS }.map { it.toString() }.toSet()
+        prefs(context, userId).edit().putStringSet("days", valid).apply()
         schedule(context)
     }
 
     fun saveTime(context: Context, userId: String, hour: Int, minute: Int) {
         prefs(context, userId).edit().putInt("hour", hour).putInt("minute", minute).apply()
         schedule(context)
+    }
+
+    fun formatDayLabel(days: Int): String = when {
+        days == 0 -> "On the expiry date"
+        days == 1 -> "1 day before"
+        days >= 365 && days % 365 == 0 -> {
+            val years = days / 365
+            if (years == 1) "1 year before" else "$years years before"
+        }
+        days >= 30 && days % 30 == 0 -> {
+            val months = days / 30
+            if (months == 1) "1 month before" else "$months months before"
+        }
+        days >= 14 && days % 7 == 0 -> {
+            val weeks = days / 7
+            "$weeks weeks before"
+        }
+        else -> "$days days before"
     }
 
     internal fun nextRunAt(now: ZonedDateTime, hour: Int, minute: Int): ZonedDateTime {
@@ -49,7 +72,6 @@ object ReminderSettings {
 
     fun rearm(context: Context) {
         val userId = activeUserId(context) ?: return
-        if (days(context, userId).isEmpty()) return
         ExpiryAlarm.arm(context, hour(context, userId), minute(context, userId))
     }
 
@@ -64,11 +86,6 @@ object ReminderSettings {
         val userId = CurrentUserProvider.getUserId() ?: return
         val manager = WorkManager.getInstance(context.applicationContext)
         schedulePrefs(context).edit().putString("user_id", userId).apply()
-        if (days(context, userId).isEmpty()) {
-            manager.cancelUniqueWork(WORK_NAME)
-            ExpiryAlarm.cancel(context)
-            return
-        }
         val hour = hour(context, userId)
         val minute = minute(context, userId)
         ExpiryAlarm.arm(context, hour, minute)

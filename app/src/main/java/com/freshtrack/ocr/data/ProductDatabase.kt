@@ -15,7 +15,7 @@ import java.util.UUID
         ConsumptionEvent::class,
         SyncOutbox::class
     ],
-    version = 8,
+    version = 10,
     exportSchema = false
 )
 abstract class ProductDatabase : RoomDatabase() {
@@ -210,6 +210,58 @@ abstract class ProductDatabase : RoomDatabase() {
             }
         }
 
+        // Version 8 -> 9: add optional per-product custom reminder lead time (in days).
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                if (!database.hasColumn("Product", "reminderDaysBefore")) {
+                    database.execSQL(
+                        "ALTER TABLE Product ADD COLUMN reminderDaysBefore INTEGER"
+                    )
+                }
+            }
+        }
+
+        // Version 9 -> 10: support decimal quantities and units on shopping_items.
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS shopping_items_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        itemName TEXT NOT NULL,
+                        quantity REAL NOT NULL,
+                        quantityUnit TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        isPurchased INTEGER NOT NULL,
+                        inventoryTransferred INTEGER NOT NULL,
+                        userId TEXT NOT NULL,
+                        syncId TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        deletedAt INTEGER
+                    )
+                    """.trimIndent()
+                )
+
+                database.execSQL(
+                    """
+                    INSERT INTO shopping_items_new (
+                        id, itemName, quantity, quantityUnit, category,
+                        isPurchased, inventoryTransferred, userId, syncId,
+                        updatedAt, deletedAt
+                    )
+                    SELECT
+                        id, itemName, CAST(quantity AS REAL), 'unit', category,
+                        isPurchased, inventoryTransferred, userId, syncId,
+                        updatedAt, deletedAt
+                    FROM shopping_items
+                    """.trimIndent()
+                )
+
+                database.execSQL("DROP TABLE shopping_items")
+                database.execSQL("ALTER TABLE shopping_items_new RENAME TO shopping_items")
+            }
+        }
+
         @Volatile
         private var INSTANCE: ProductDatabase? = null
 
@@ -227,7 +279,9 @@ abstract class ProductDatabase : RoomDatabase() {
                         MIGRATION_4_5,
                         MIGRATION_5_6,
                         MIGRATION_6_7,
-                        MIGRATION_7_8
+                        MIGRATION_7_8,
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .build()
 

@@ -35,6 +35,20 @@ interface ProductDao {
     """)
     suspend fun moveGuestProducts(newUserId: String, guestId: String, timestamp: Long)
 
+    // --- Duplicate Check ---
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE userId = :userId
+          AND deletedAt IS NULL
+          AND LOWER(TRIM(productName)) = LOWER(TRIM(:name))
+        ORDER BY expiryDate ASC
+    """)
+    suspend fun findActiveProductsByName(
+        userId: String,
+        name: String
+    ): List<Product>
+
     // --- Sync Helpers ---
 
     @Query("SELECT * FROM Product WHERE syncId = :syncId LIMIT 1")

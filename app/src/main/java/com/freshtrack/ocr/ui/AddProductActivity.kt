@@ -1,14 +1,21 @@
 package com.freshtrack.ocr.ui
 
+import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,8 +26,8 @@ import com.freshtrack.ocr.LocationGuesser
 import com.freshtrack.ocr.QuantityUnits
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
-import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.CategorySuggester
+import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
@@ -32,6 +39,22 @@ import kotlinx.coroutines.launch
 
 class AddProductActivity : AppCompatActivity() {
 
+    private data class ReminderOption(val label: String, val days: Int?, val isCustom: Boolean = false)
+
+    private val reminderOptions = listOf(
+        ReminderOption("Default (from Settings)", null),
+        ReminderOption("Same day", 0),
+        ReminderOption("1 day before", 1),
+        ReminderOption("3 days before", 3),
+        ReminderOption("1 week before", 7),
+        ReminderOption("2 weeks before", 14),
+        ReminderOption("1 month before", 30),
+        ReminderOption("3 months before", 90),
+        ReminderOption("6 months before", 180),
+        ReminderOption("1 year before", 365),
+        ReminderOption("Custom...", null, isCustom = true)
+    )
+
     private lateinit var etProductName: TextInputEditText
     private lateinit var etExpiryDate: TextInputEditText
     private lateinit var etLocation: TextInputEditText
@@ -39,7 +62,12 @@ class AddProductActivity : AppCompatActivity() {
     private lateinit var actvUnit: AutoCompleteTextView
     private lateinit var actvCategory: AutoCompleteTextView
     private lateinit var actvSubCategory: AutoCompleteTextView
+    private lateinit var actvReminder: AutoCompleteTextView
+    private lateinit var btnSaveProduct: MaterialButton
     private lateinit var productDao: ProductDao
+
+    // Null = follow global Settings; non-null = custom days before expiry for this product.
+    private var selectedReminderDays: Int? = null
 
     // Room product ID.
     // Null = adding a new product.
@@ -89,6 +117,10 @@ class AddProductActivity : AppCompatActivity() {
         actvUnit.setText(QuantityUnits.labelFor(QuantityUnits.DEFAULT), false)
         actvCategory = findViewById(R.id.actvCategory)
         actvSubCategory = findViewById(R.id.actvSubCategory)
+        actvReminder = findViewById(R.id.actvReminder)
+        btnSaveProduct = findViewById(R.id.btnSaveProduct)
+
+        setupReminderDropdown()
 
         // Expiry date is picked from the calendar, so don't open the keyboard here.
         etExpiryDate.showSoftInputOnFocus = false
@@ -235,13 +267,15 @@ class AddProductActivity : AppCompatActivity() {
             autofillLocation()
         }
 
-        // When editing, show how many are in stock.
+        // When editing, show stock, unit, and custom reminder setting.
         productId?.let { editingId ->
             lifecycleScope.launch {
                 val userId = CurrentUserProvider.getUserId() ?: return@launch
                 val current = productDao.getProductById(editingId, userId) ?: return@launch
                 etQuantity.setText(QuantityUnits.number(current.quantity))
                 actvUnit.setText(QuantityUnits.labelFor(current.quantityUnit), false)
+                selectedReminderDays = current.reminderDaysBefore
+                actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
             }
         }
 
@@ -266,9 +300,151 @@ class AddProductActivity : AppCompatActivity() {
             )
         }
 
-        findViewById<MaterialButton>(R.id.btnSaveProduct).setOnClickListener {
+        btnSaveProduct.setOnClickListener {
             saveProduct()
         }
+    }
+
+    // ---------- REMINDER ----------
+
+    private fun setupReminderDropdown() {
+        val labels = reminderOptions.map { it.label }
+        actvReminder.setAdapter(
+            ArrayAdapter(this, R.layout.item_category_dropdown, labels)
+        )
+        actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
+
+        actvReminder.setOnItemClickListener { _, _, position, _ ->
+            val option = reminderOptions[position]
+            if (option.isCustom) {
+                showCustomReminderDialog()
+            } else {
+                selectedReminderDays = option.days
+                actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
+            }
+        }
+    }
+
+    private fun showCustomReminderDialog() {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(8))
+        }
+
+        val prompt = TextView(this).apply {
+            text = "Remind me how long before expiry?"
+            textSize = 14f
+            setTextColor(getColor(R.color.text_secondary))
+        }
+
+        val numberInput = EditText(this).apply {
+            hint = "e.g. 2"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+            textSize = 16f
+            setTextColor(getColor(R.color.text_primary))
+            setHintTextColor(getColor(R.color.text_secondary))
+            setPadding(0, dp(12), 0, dp(12))
+        }
+
+        val radioTint = ColorStateList.valueOf(getColor(R.color.green_primary))
+
+        val rbDays = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Days before"
+            setTextColor(getColor(R.color.text_primary))
+            buttonTintList = radioTint
+        }
+        val rbWeeks = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Weeks before"
+            setTextColor(getColor(R.color.text_primary))
+            buttonTintList = radioTint
+        }
+        val rbMonths = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Months before"
+            setTextColor(getColor(R.color.text_primary))
+            buttonTintList = radioTint
+        }
+
+        val unitGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+            addView(rbDays)
+            addView(rbWeeks)
+            addView(rbMonths)
+            check(rbMonths.id)
+        }
+
+        container.addView(prompt)
+        container.addView(numberInput)
+        container.addView(unitGroup)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Custom reminder")
+            .setView(container)
+            .setNegativeButton("Cancel") { _, _ ->
+                actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
+            }
+            .setPositiveButton("Set", null)
+            .setOnCancelListener {
+                actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
+            }
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(R.color.card_dark)
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+                .setTextColor(getColor(R.color.green_primary))
+            val setButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            setButton.setTextColor(getColor(R.color.green_primary))
+
+            setButton.setOnClickListener {
+                val amount = numberInput.text.toString().trim().toIntOrNull()
+                if (amount == null || amount < 1) {
+                    numberInput.error = "Enter a number of at least 1"
+                    return@setOnClickListener
+                }
+
+                val multiplier = when (unitGroup.checkedRadioButtonId) {
+                    rbWeeks.id -> 7
+                    rbMonths.id -> 30
+                    else -> 1
+                }
+
+                val totalDays = amount.toLong() * multiplier
+                if (totalDays > 3650L) {
+                    numberInput.error = "Maximum reminder is 10 years"
+                    return@setOnClickListener
+                }
+
+                selectedReminderDays = totalDays.toInt()
+                actvReminder.setText(formatReminderLabel(selectedReminderDays), false)
+                dialog.dismiss()
+            }
+        }
+
+        dialog.show()
+    }
+
+    private fun formatReminderLabel(days: Int?): String = when {
+        days == null -> "Default (from Settings)"
+        days == 0 -> "Same day"
+        days == 1 -> "1 day before"
+        days >= 365 && days % 365 == 0 -> {
+            val years = days / 365
+            if (years == 1) "1 year before" else "$years years before"
+        }
+        days >= 30 && days % 30 == 0 -> {
+            val months = days / 30
+            if (months == 1) "1 month before" else "$months months before"
+        }
+        days >= 7 && days % 7 == 0 -> {
+            val weeks = days / 7
+            if (weeks == 1) "1 week before" else "$weeks weeks before"
+        }
+        else -> "$days days before"
     }
 
     // ---------- CATEGORY ----------
@@ -321,7 +497,7 @@ class AddProductActivity : AppCompatActivity() {
     // ---------- SAVE ----------
 
     private fun saveProduct() {
-        val productName = etProductName.text.toString().trim()
+        val productName = etProductName.text.toString().trim().replace(Regex("\\s+"), " ")
         val expiryDate = etExpiryDate.text.toString().trim()
         val location = etLocation.text.toString().trim()
 
@@ -359,10 +535,14 @@ class AddProductActivity : AppCompatActivity() {
         // Saved as "Food > Dairy".
         val category = ProductCategories.pathOf(mainCategory, subCategory)
 
+        // Prevent accidental double-tap duplicates while saving.
+        btnSaveProduct.isEnabled = false
+
         lifecycleScope.launch {
             // Both new and edited products must belong to the signed-in user (or guest).
             val userId = CurrentUserProvider.getUserId()
             if (userId.isNullOrBlank()) {
+                btnSaveProduct.isEnabled = true
                 Toast.makeText(
                     this@AddProductActivity,
                     "Please log in again to save products.",
@@ -374,8 +554,7 @@ class AddProductActivity : AppCompatActivity() {
             val existingId = productId
 
             if (existingId == null) {
-                // Add a new product for the current user.
-                val product = Product(
+                val newProduct = Product(
                     productName = productName,
                     expiryDate = expiryDate,
                     rawOcrText = "",
@@ -385,21 +564,74 @@ class AddProductActivity : AppCompatActivity() {
                     imageUrl = imageUrl,
                     userId = userId,
                     quantity = quantity,
-                    quantityUnit = unitCode
+                    quantityUnit = unitCode,
+                    reminderDaysBefore = selectedReminderDays
                 )
 
-                productDao.insertProduct(product)
+                val matches = productDao.findActiveProductsByName(userId, productName)
 
+                if (matches.isNotEmpty()) {
+                    DuplicateProductHelper.showDuplicateDialog(
+                        context = this@AddProductActivity,
+                        newExpiryDate = expiryDate,
+                        newQuantityUnit = unitCode,
+                        matches = matches,
+                        onMerge = { existing ->
+                            lifecycleScope.launch {
+                                val combinedQty = DuplicateProductHelper.combineQuantities(
+                                    existingQty = existing.quantity,
+                                    existingUnit = existing.quantityUnit,
+                                    addedQty = newProduct.quantity,
+                                    addedUnit = newProduct.quantityUnit
+                                ) ?: (existing.quantity + newProduct.quantity)
+
+                                val merged = existing.copy(
+                                    quantity = combinedQty,
+                                    reminderDaysBefore = newProduct.reminderDaysBefore
+                                        ?: existing.reminderDaysBefore,
+                                    updatedAt = System.currentTimeMillis()
+                                )
+                                productDao.updateProduct(merged)
+                                val qtyText = QuantityUnits.format(merged.quantity, merged.quantityUnit)
+                                Toast.makeText(
+                                    this@AddProductActivity,
+                                    "Updated ${merged.productName} quantity to $qtyText",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                finishAndOpenProductList()
+                            }
+                        },
+                        onSaveSeparate = {
+                            lifecycleScope.launch {
+                                productDao.insertProduct(newProduct)
+                                Toast.makeText(
+                                    this@AddProductActivity,
+                                    "Product saved successfully!",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                finishAndOpenProductList()
+                            }
+                        },
+                        onCancel = {
+                            btnSaveProduct.isEnabled = true
+                        }
+                    )
+                    return@launch
+                }
+
+                productDao.insertProduct(newProduct)
                 Toast.makeText(
                     this@AddProductActivity,
                     "Product saved successfully!",
                     Toast.LENGTH_SHORT
                 ).show()
+                finishAndOpenProductList()
             } else {
                 // Only allow editing a product owned by the current user.
                 val existing = productDao.getProductById(existingId, userId)
 
                 if (existing == null) {
+                    btnSaveProduct.isEnabled = true
                     Toast.makeText(
                         this@AddProductActivity,
                         "Product not found in your account.",
@@ -415,31 +647,33 @@ class AddProductActivity : AppCompatActivity() {
                     category = category,
                     quantity = quantity,
                     quantityUnit = unitCode,
+                    reminderDaysBefore = selectedReminderDays,
                     updatedAt = System.currentTimeMillis()
                 )
 
                 productDao.updateProduct(updatedProduct)
-
                 Toast.makeText(
                     this@AddProductActivity,
                     "Product updated successfully!",
                     Toast.LENGTH_SHORT
                 ).show()
+                finishAndOpenProductList()
             }
-
-            // Return to Product List (its onResume will sync this change to Supabase).
-            val intent = Intent(
-                this@AddProductActivity,
-                ProductListActivity::class.java
-            )
-
-            intent.flags =
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-
-            startActivity(intent)
-            setResult(RESULT_OK)
-            finish()
         }
+    }
+
+    private fun finishAndOpenProductList() {
+        // Return to Product List (its onResume will sync this change to Supabase).
+        val intent = Intent(
+            this@AddProductActivity,
+            ProductListActivity::class.java
+        )
+        intent.flags =
+            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+
+        startActivity(intent)
+        setResult(RESULT_OK)
+        finish()
     }
 }

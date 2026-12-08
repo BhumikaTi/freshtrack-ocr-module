@@ -64,7 +64,7 @@ class ChatRepository(
                     shoppingDao.insertItem(
                         ShoppingItem(
                             itemName = action.name,
-                            quantity = action.quantity,
+                            quantity = action.quantity.toDouble(),
                             userId = userId,
                             updatedAt = now
                         )

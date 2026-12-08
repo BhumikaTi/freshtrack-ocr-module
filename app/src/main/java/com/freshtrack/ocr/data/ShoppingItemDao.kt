@@ -48,6 +48,21 @@ interface ShoppingItemDao {
     """)
     suspend fun moveGuestItems(newUserId: String, guestId: String, timestamp: Long)
 
+    // --- Duplicate Check ---
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE userId = :userId
+          AND deletedAt IS NULL
+          AND isPurchased = 0
+          AND LOWER(TRIM(itemName)) = LOWER(TRIM(:name)) COLLATE NOCASE
+        ORDER BY id DESC
+    """)
+    suspend fun findActiveUnpurchasedItemsByName(
+        userId: String,
+        name: String
+    ): List<ShoppingItem>
+
     // --- Sync Helpers ---
 
     @Query("SELECT * FROM shopping_items WHERE syncId = :syncId LIMIT 1")

@@ -9,7 +9,8 @@ data class ShoppingItem(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
     val itemName: String,
-    val quantity: Int = 1,
+    val quantity: Double = 1.0,
+    val quantityUnit: String = "unit",
     val category: String = "Other",
     val isPurchased: Boolean = false,
     val inventoryTransferred: Boolean = false,

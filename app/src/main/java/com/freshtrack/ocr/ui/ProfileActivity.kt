@@ -5,6 +5,7 @@ import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -13,6 +14,8 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,8 +26,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
-import com.freshtrack.ocr.BuildConfig
 import com.freshtrack.ocr.AppTheme
+import com.freshtrack.ocr.BuildConfig
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.ReminderSettings
 import com.freshtrack.ocr.auth.CurrentUserProvider
@@ -238,15 +241,26 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvReminderTime).text = getString(R.string.settings_time_value, time)
     }
 
-    private fun chooseReminderDays() {
+    private fun chooseReminderDays(
+        initialSelected: Set<Int>? = null,
+        extraOptions: Set<Int> = emptySet()
+    ) {
         val userId = accountId ?: return
-        val selected = ReminderSettings.days(this, userId).toMutableSet()
-        val checked = ReminderSettings.availableDays.map { it in selected }.toBooleanArray()
+        val selected = (initialSelected ?: ReminderSettings.days(this, userId)).toMutableSet()
+        val allDays = (ReminderSettings.availableDays + selected + extraOptions)
+            .distinct()
+            .sortedDescending()
+        val labels = allDays.map { ReminderSettings.formatDayLabel(it) }.toTypedArray()
+        val checked = allDays.map { it in selected }.toBooleanArray()
+
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.settings_notify_before)
-            .setMultiChoiceItems(R.array.settings_reminder_days, checked) { _, index, enabled ->
-                val day = ReminderSettings.availableDays[index]
+            .setMultiChoiceItems(labels, checked) { _, index, enabled ->
+                val day = allDays[index]
                 if (enabled) selected.add(day) else selected.remove(day)
+            }
+            .setNeutralButton("+ Custom") { _, _ ->
+                showCustomReminderDialog(selected, allDays.toSet())
             }
             .setNegativeButton(R.string.settings_cancel, null)
             .setPositiveButton(R.string.settings_save) { _, _ ->
@@ -255,6 +269,101 @@ class ProfileActivity : AppCompatActivity() {
                 if (selected.isNotEmpty()) checkNotificationPermission()
             }
             .show()
+    }
+
+    private fun showCustomReminderDialog(
+        currentSelected: MutableSet<Int>,
+        currentOptions: Set<Int>
+    ) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(8))
+        }
+
+        val prompt = TextView(this).apply {
+            text = "Notify me how long before expiry?"
+            textSize = 14f
+        }
+
+        val numberInput = EditText(this).apply {
+            hint = "e.g. 14"
+            inputType = InputType.TYPE_CLASS_NUMBER
+            isSingleLine = true
+            textSize = 16f
+            setPadding(0, dp(12), 0, dp(12))
+        }
+
+        val radioTint = ColorStateList.valueOf(getColor(R.color.green_primary))
+
+        val rbDays = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Days before"
+            buttonTintList = radioTint
+        }
+        val rbWeeks = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Weeks before"
+            buttonTintList = radioTint
+        }
+        val rbMonths = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "Months before"
+            buttonTintList = radioTint
+        }
+
+        val unitGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(0, dp(8), 0, 0)
+            addView(rbDays)
+            addView(rbWeeks)
+            addView(rbMonths)
+            check(rbDays.id)
+        }
+
+        container.addView(prompt)
+        container.addView(numberInput)
+        container.addView(unitGroup)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("Add custom reminder")
+            .setView(container)
+            .setNegativeButton(R.string.settings_cancel) { _, _ ->
+                chooseReminderDays(currentSelected, currentOptions)
+            }
+            .setOnCancelListener {
+                chooseReminderDays(currentSelected, currentOptions)
+            }
+            .setPositiveButton("Add", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val amount = numberInput.text.toString().trim().toIntOrNull()
+                if (amount == null || amount < 1) {
+                    numberInput.error = "Enter a number of at least 1"
+                    return@setOnClickListener
+                }
+
+                val multiplier = when (unitGroup.checkedRadioButtonId) {
+                    rbWeeks.id -> 7
+                    rbMonths.id -> 30
+                    else -> 1
+                }
+
+                val totalDays = amount.toLong() * multiplier
+                if (totalDays > ReminderSettings.MAX_CUSTOM_DAYS) {
+                    numberInput.error = "Maximum reminder is 10 years"
+                    return@setOnClickListener
+                }
+
+                val daysValue = totalDays.toInt()
+                currentSelected.add(daysValue)
+                dialog.dismiss()
+                chooseReminderDays(currentSelected, currentOptions + daysValue)
+            }
+        }
+
+        dialog.show()
     }
 
     private fun chooseReminderTime() {
@@ -333,9 +442,11 @@ class ProfileActivity : AppCompatActivity() {
         } else InputType.TYPE_TEXT_FLAG_CAP_WORDS
         setSingleLine(!multiline)
         if (multiline) minLines = 3
-        val padding = (24 * resources.displayMetrics.density).toInt()
+        val padding = dp(24)
         setPadding(padding, padding / 2, padding, padding / 2)
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun confirmLogout() {
         MaterialAlertDialogBuilder(this)

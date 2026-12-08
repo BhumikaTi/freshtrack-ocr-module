@@ -2,18 +2,20 @@ package com.freshtrack.ocr.ui
 
 import android.app.AlertDialog
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
-import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
+import com.freshtrack.ocr.QuantityUnits
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
@@ -68,7 +70,7 @@ class ShoppingListActivity : AppCompatActivity() {
         val root = itemsContainer.parent as? android.widget.ScrollView
         val parent = root?.parent as? LinearLayout
 
-        if (parent != null && root != null) {
+        if (parent != null) {
             val scrollIndex = parent.indexOfChild(root)
             parent.addView(filterContainer, scrollIndex)
         }
@@ -158,111 +160,10 @@ class ShoppingListActivity : AppCompatActivity() {
     }
 
     private fun showAddItemDialog() {
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+        AddShoppingItemDialog.show(this) {
+            loadItems()
+            syncWithCloud()
         }
-
-        val nameLabel = TextView(this).apply {
-            text = "Item name"
-            textSize = 14f
-            setTextColor(getColor(R.color.text_primary))
-        }
-
-        val nameInput = EditText(this).apply {
-            hint = "e.g. Milk, Bread, Rice"
-            isSingleLine = true
-            textSize = 16f
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_secondary))
-        }
-
-        val quantityLabel = TextView(this).apply {
-            text = "Quantity"
-            textSize = 14f
-            setTextColor(getColor(R.color.text_primary))
-            setPadding(0, dp(12), 0, 0)
-        }
-
-        val quantityInput = EditText(this).apply {
-            hint = "Enter quantity"
-            setText("1")
-            inputType = InputType.TYPE_CLASS_NUMBER
-            isSingleLine = true
-            textSize = 16f
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_secondary))
-        }
-
-        form.addView(nameLabel)
-        form.addView(nameInput)
-        form.addView(quantityLabel)
-        form.addView(quantityInput)
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Add shopping item")
-            .setView(form)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save item", null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.window?.setBackgroundDrawableResource(
-                R.color.card_dark
-            )
-
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
-                .setTextColor(getColor(R.color.green_primary))
-
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(getColor(R.color.green_primary))
-
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener {
-
-                    val name = nameInput.text.toString().trim()
-                    val quantity = quantityInput.text.toString()
-                        .toIntOrNull()
-
-                    if (name.isBlank()) {
-                        nameInput.error = "Enter an item name"
-                        return@setOnClickListener
-                    }
-
-                    if (quantity == null || quantity < 1) {
-                        quantityInput.error =
-                            "Enter a quantity of at least 1"
-                        return@setOnClickListener
-                    }
-
-                    lifecycleScope.launch {
-                        try {
-                            val userId = CurrentUserProvider.getUserId()
-                                ?: run {
-                                    showToast("Please log in again")
-                                    return@launch
-                                }
-
-                            shoppingDao.insertItem(
-                                ShoppingItem(
-                                    itemName = name,
-                                    quantity = quantity,
-                                    userId = userId
-                                )
-                            )
-
-                            dialog.dismiss()
-                            loadItems()
-                            syncWithCloud()
-
-                        } catch (exception: Exception) {
-                            showToast("Couldn't save item")
-                        }
-                    }
-                }
-        }
-
-        dialog.show()
     }
 
     private fun loadItems() {
@@ -377,7 +278,7 @@ class ShoppingListActivity : AppCompatActivity() {
         }
 
         val quantity = TextView(this).apply {
-            text = "Quantity: ${item.quantity}"
+            text = "Quantity: ${QuantityUnits.format(item.quantity, item.quantityUnit)}"
             textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
             setPadding(0, dp(3), 0, 0)
@@ -433,9 +334,16 @@ class ShoppingListActivity : AppCompatActivity() {
             }
         }
 
+        var suppressCheckChange = false
+        val resetCheckboxState = {
+            suppressCheckChange = true
+            checkbox.isChecked = item.isPurchased
+            suppressCheckChange = false
+        }
+
         checkbox.setOnCheckedChangeListener { _, checked ->
 
-            if (checked == item.isPurchased) {
+            if (suppressCheckChange || checked == item.isPurchased) {
                 return@setOnCheckedChangeListener
             }
 
@@ -444,7 +352,10 @@ class ShoppingListActivity : AppCompatActivity() {
             lifecycleScope.launch {
                 try {
                     val userId = CurrentUserProvider.getUserId()
-                        ?: return@launch
+                        ?: run {
+                            resetCheckboxState()
+                            return@launch
+                        }
 
                     val latest = shoppingDao.getItemById(
                         item.id,
@@ -481,11 +392,11 @@ class ShoppingListActivity : AppCompatActivity() {
                         return@launch
                     }
 
-                    showExpiryDatePicker(latest, checkbox)
+                    showPurchaseChoiceDialog(latest, resetCheckboxState)
 
                 } catch (exception: Exception) {
                     showToast("Couldn't update item")
-                    resetCheckbox(checkbox, item.isPurchased)
+                    resetCheckboxState()
                     loadItems()
 
                 } finally {
@@ -511,10 +422,191 @@ class ShoppingListActivity : AppCompatActivity() {
         return card
     }
 
+    /** Optional inventory transfer prompt matching FreshTrack's rounded dialog style. */
+    private fun showPurchaseChoiceDialog(
+        item: ShoppingItem,
+        onReset: () -> Unit
+    ) {
+        val wrapper = FrameLayout(this).apply {
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+
+        val card = MaterialCardView(this).apply {
+            radius = dp(20).toFloat()
+            cardElevation = dp(6).toFloat()
+            setCardBackgroundColor(getColor(R.color.card_dark))
+            strokeWidth = dp(1)
+            strokeColor = getColor(R.color.border_light)
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(22), dp(22), dp(16))
+        }
+
+        val title = TextView(this).apply {
+            text = "Add to Your Products?"
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_primary))
+        }
+
+        val message = TextView(this).apply {
+            text = "Do you want to save '${item.itemName}' to your product inventory with an expiry date, or just mark it as purchased?"
+            textSize = 14f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0, dp(10), 0, dp(20))
+            setLineSpacing(dp(3).toFloat(), 1f)
+        }
+
+        val primaryActionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val btnJustPurchase = MaterialButton(
+            this,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "Just purchase"
+            isAllCaps = false
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            cornerRadius = dp(12)
+            insetTop = 0
+            insetBottom = 0
+            backgroundTintList = ColorStateList.valueOf(getColor(R.color.card_dark))
+            setTextColor(getColor(R.color.green_primary))
+            strokeColor = ColorStateList.valueOf(getColor(R.color.green_primary))
+            strokeWidth = dp(1)
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                dp(46),
+                1f
+            ).apply {
+                marginEnd = dp(8)
+            }
+        }
+
+        val btnTrackExpiry = MaterialButton(this).apply {
+            text = "Track expiry"
+            isAllCaps = false
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            cornerRadius = dp(12)
+            insetTop = 0
+            insetBottom = 0
+            backgroundTintList = ColorStateList.valueOf(getColor(R.color.green_primary))
+            setTextColor(getColor(R.color.on_primary))
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                dp(46),
+                1f
+            ).apply {
+                marginStart = dp(4)
+            }
+        }
+
+        val btnCancel = MaterialButton(
+            this,
+            null,
+            com.google.android.material.R.attr.materialButtonOutlinedStyle
+        ).apply {
+            text = "Cancel"
+            isAllCaps = false
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            strokeWidth = 0
+            backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+            setTextColor(getColor(R.color.text_secondary))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.END
+                topMargin = dp(6)
+            }
+        }
+
+        primaryActionsRow.addView(btnJustPurchase)
+        primaryActionsRow.addView(btnTrackExpiry)
+
+        content.addView(title)
+        content.addView(message)
+        content.addView(primaryActionsRow)
+        content.addView(btnCancel)
+
+        card.addView(content)
+        wrapper.addView(card)
+
+        val dialog = AlertDialog.Builder(this)
+            .setView(wrapper)
+            .create()
+
+        var actionTaken = false
+
+        btnJustPurchase.setOnClickListener {
+            actionTaken = true
+            dialog.dismiss()
+            markPurchasedOnly(item, onReset)
+        }
+
+        btnTrackExpiry.setOnClickListener {
+            actionTaken = true
+            dialog.dismiss()
+            showExpiryDatePicker(item, onReset)
+        }
+
+        btnCancel.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.setOnDismissListener {
+            if (!actionTaken) {
+                onReset()
+            }
+        }
+
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+    }
+
+    private fun markPurchasedOnly(
+        item: ShoppingItem,
+        onReset: () -> Unit
+    ) {
+        lifecycleScope.launch {
+            try {
+                val userId = CurrentUserProvider.getUserId()
+                    ?: throw IllegalStateException("Please log in again")
+
+                val latest = shoppingDao.getItemById(item.id, userId)
+                    ?: throw IllegalStateException("Shopping item no longer exists")
+
+                shoppingDao.updateItem(
+                    latest.copy(
+                        isPurchased = true,
+                        updatedAt = System.currentTimeMillis()
+                    )
+                )
+
+                showToast("${latest.itemName} marked as purchased")
+                loadItems()
+                syncWithCloud()
+
+            } catch (exception: Exception) {
+                onReset()
+                showToast("Couldn't update item. Please try again.")
+                loadItems()
+            }
+        }
+    }
+
     /** Green calendar picker, same look as Add Product. */
     private fun showExpiryDatePicker(
         item: ShoppingItem,
-        checkbox: CheckBox
+        onReset: () -> Unit
     ) {
         ExpiryDatePicker.show(
             context = this,
@@ -524,11 +616,11 @@ class ShoppingListActivity : AppCompatActivity() {
                 transferToInventory(
                     item = item,
                     expiryDate = expiryDate,
-                    checkbox = checkbox
+                    onReset = onReset
                 )
             },
             onCancelled = {
-                resetCheckbox(checkbox, item.isPurchased)
+                onReset()
             }
         )
     }
@@ -536,12 +628,15 @@ class ShoppingListActivity : AppCompatActivity() {
     private fun transferToInventory(
         item: ShoppingItem,
         expiryDate: String,
-        checkbox: CheckBox
+        onReset: () -> Unit
     ) {
         lifecycleScope.launch {
             try {
                 val userId = CurrentUserProvider.getUserId()
                     ?: throw IllegalStateException("Please log in again")
+
+                var mergedProductName: String? = null
+                var mergedQuantityText: String? = null
 
                 database.withTransaction {
 
@@ -553,17 +648,50 @@ class ShoppingListActivity : AppCompatActivity() {
                     )
 
                     if (!latest.inventoryTransferred) {
-
-                        productDao.insertProduct(
-                            Product(
-                                productName = latest.itemName,
-                                expiryDate = expiryDate,
-                                rawOcrText = "",
-                                category = "Other",
-                                location = "",
-                                userId = userId
-                            )
+                        val cleanName = latest.itemName.trim().replace(Regex("\\s+"), " ")
+                        val existingMatches = productDao.findActiveProductsByName(
+                            userId = userId,
+                            name = cleanName
                         )
+                        val exactMatch = existingMatches.firstOrNull { existing ->
+                            existing.expiryDate.trim().equals(expiryDate.trim(), ignoreCase = true) &&
+                                    DuplicateProductHelper.combineQuantities(
+                                        existingQty = existing.quantity,
+                                        existingUnit = existing.quantityUnit,
+                                        addedQty = latest.quantity,
+                                        addedUnit = latest.quantityUnit
+                                    ) != null
+                        }
+
+                        if (exactMatch != null) {
+                            val combinedQty = DuplicateProductHelper.combineQuantities(
+                                existingQty = exactMatch.quantity,
+                                existingUnit = exactMatch.quantityUnit,
+                                addedQty = latest.quantity,
+                                addedUnit = latest.quantityUnit
+                            ) ?: (exactMatch.quantity + latest.quantity)
+
+                            val merged = exactMatch.copy(
+                                quantity = combinedQty,
+                                updatedAt = System.currentTimeMillis()
+                            )
+                            productDao.updateProduct(merged)
+                            mergedProductName = merged.productName
+                            mergedQuantityText = QuantityUnits.format(merged.quantity, merged.quantityUnit)
+                        } else {
+                            productDao.insertProduct(
+                                Product(
+                                    productName = cleanName,
+                                    expiryDate = expiryDate,
+                                    rawOcrText = "",
+                                    category = latest.category,
+                                    location = "",
+                                    userId = userId,
+                                    quantity = latest.quantity,
+                                    quantityUnit = latest.quantityUnit
+                                )
+                            )
+                        }
 
                         shoppingDao.updateItem(
                             latest.copy(
@@ -583,32 +711,21 @@ class ShoppingListActivity : AppCompatActivity() {
                     }
                 }
 
-                showToast("${item.itemName} added to inventory")
+                if (mergedProductName != null && mergedQuantityText != null) {
+                    showToast(
+                        "Merged $mergedProductName into existing inventory ($mergedQuantityText)"
+                    )
+                } else {
+                    showToast("${item.itemName} added to inventory")
+                }
                 loadItems()
                 syncWithCloud()
 
             } catch (exception: Exception) {
-                resetCheckbox(checkbox, item.isPurchased)
+                onReset()
                 showToast(
                     "Couldn't transfer item. Please try again."
                 )
-                loadItems()
-
-            } finally {
-                checkbox.isEnabled = true
-            }
-        }
-    }
-
-    private fun resetCheckbox(
-        checkbox: CheckBox,
-        previousValue: Boolean
-    ) {
-        checkbox.setOnCheckedChangeListener(null)
-        checkbox.isChecked = previousValue
-
-        checkbox.setOnCheckedChangeListener { _, checked ->
-            if (checked != previousValue) {
                 loadItems()
             }
         }

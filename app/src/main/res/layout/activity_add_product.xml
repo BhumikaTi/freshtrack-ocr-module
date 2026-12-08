@@ -297,6 +297,38 @@
 
         </com.google.android.material.textfield.TextInputLayout>
 
+        <!-- Expiry Reminder -->
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/reminderInputLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:hint="Expiry reminder"
+            app:boxBackgroundColor="@color/card_dark"
+            app:boxStrokeColor="@color/green_primary"
+            app:hintTextColor="@color/text_secondary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/quantityInputLayout">
+
+            <AutoCompleteTextView
+                android:id="@+id/actvReminder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="none"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:popupBackground="@color/card_dark"
+                android:dropDownVerticalOffset="4dp"
+                android:popupElevation="8dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_secondary"
+                android:textSize="16sp" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveProduct"
             android:layout_width="0dp"
@@ -313,7 +345,7 @@
             app:cornerRadius="16dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/quantityInputLayout" />
+            app:layout_constraintTop_toBottomOf="@id/reminderInputLayout" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
