@@ -63,4 +63,90 @@ interface ProductDao {
         WHERE id = :productId AND userId = :userId
     """)
     suspend fun softDeleteProductById(productId: Int, userId: String, timestamp: Long)
+
+    // --- Personal vs. Household Scoped Queries ---
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE userId = :userId AND householdId IS NULL AND deletedAt IS NULL
+    """)
+    suspend fun getPersonalProducts(userId: String): List<Product>
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE householdId = :householdId AND deletedAt IS NULL
+    """)
+    suspend fun getHouseholdProducts(householdId: String): List<Product>
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE userId = :userId AND householdId IS NULL AND deletedAt IS NULL
+        ORDER BY id DESC LIMIT 2
+    """)
+    suspend fun getRecentPersonalProducts(userId: String): List<Product>
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE householdId = :householdId AND deletedAt IS NULL
+        ORDER BY id DESC LIMIT 2
+    """)
+    suspend fun getRecentHouseholdProducts(householdId: String): List<Product>
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE id = :productId AND householdId = :householdId AND deletedAt IS NULL
+        LIMIT 1
+    """)
+    suspend fun getHouseholdProductById(productId: Int, householdId: String): Product?
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE userId = :userId
+          AND householdId IS NULL
+          AND deletedAt IS NULL
+          AND LOWER(TRIM(productName)) = LOWER(TRIM(:name))
+        ORDER BY expiryDate ASC
+    """)
+    suspend fun findActivePersonalProductsByName(
+        userId: String,
+        name: String
+    ): List<Product>
+
+    @Query("""
+        SELECT * FROM Product
+        WHERE householdId = :householdId
+          AND deletedAt IS NULL
+          AND LOWER(TRIM(productName)) = LOWER(TRIM(:name))
+        ORDER BY expiryDate ASC
+    """)
+    suspend fun findActiveHouseholdProductsByName(
+        householdId: String,
+        name: String
+    ): List<Product>
+
+    @Query("""
+        UPDATE Product
+        SET householdId = :householdId, updatedAt = :timestamp
+        WHERE id = :productId AND userId = :userId AND householdId IS NULL
+    """)
+    suspend fun moveProductToHousehold(
+        productId: Int,
+        userId: String,
+        householdId: String,
+        timestamp: Long
+    )
+
+    @Query("""
+        UPDATE Product
+        SET deletedAt = :timestamp, updatedAt = :timestamp
+        WHERE id = :productId AND householdId = :householdId
+    """)
+    suspend fun softDeleteHouseholdProductById(
+        productId: Int,
+        householdId: String,
+        timestamp: Long
+    )
+
+    @Query("SELECT * FROM Product WHERE householdId = :householdId")
+    suspend fun getAllHouseholdProductsIncludingDeleted(householdId: String): List<Product>
 }

@@ -17,5 +17,6 @@ data class ShoppingItem(
     val userId: String = "",
     val syncId: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
-    val deletedAt: Long? = null
+    val deletedAt: Long? = null,
+    val householdId: String? = null
 )

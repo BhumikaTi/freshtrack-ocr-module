@@ -13,9 +13,11 @@ import java.util.UUID
         Product::class,
         ShoppingItem::class,
         ConsumptionEvent::class,
-        SyncOutbox::class
+        SyncOutbox::class,
+        Household::class,
+        HouseholdMember::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class ProductDatabase : RoomDatabase() {
@@ -27,6 +29,8 @@ abstract class ProductDatabase : RoomDatabase() {
     abstract fun consumptionEventDao(): ConsumptionEventDao
 
     abstract fun syncOutboxDao(): SyncOutboxDao
+
+    abstract fun householdDao(): HouseholdDao
 
     companion object {
 
@@ -262,6 +266,48 @@ abstract class ProductDatabase : RoomDatabase() {
             }
         }
 
+        // Version 10 -> 11: add householdId to Product & shopping_items, plus households & household_members tables.
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                if (!database.hasColumn("Product", "householdId")) {
+                    database.execSQL(
+                        "ALTER TABLE Product ADD COLUMN householdId TEXT"
+                    )
+                }
+
+                if (!database.hasColumn("shopping_items", "householdId")) {
+                    database.execSQL(
+                        "ALTER TABLE shopping_items ADD COLUMN householdId TEXT"
+                    )
+                }
+
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `households` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `inviteCode` TEXT NOT NULL,
+                        `createdBy` TEXT NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `household_members` (
+                        `householdId` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `joinedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`householdId`, `userId`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: ProductDatabase? = null
 
@@ -281,7 +327,8 @@ abstract class ProductDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .build()
 

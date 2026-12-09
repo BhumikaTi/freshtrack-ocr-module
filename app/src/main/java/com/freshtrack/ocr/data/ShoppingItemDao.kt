@@ -77,4 +77,84 @@ interface ShoppingItemDao {
         WHERE id = :itemId AND userId = :userId
     """)
     suspend fun softDeleteItemById(itemId: Int, userId: String, timestamp: Long)
+
+    // --- Personal vs. Household Scoped Queries ---
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE userId = :userId AND householdId IS NULL AND deletedAt IS NULL
+        ORDER BY isPurchased ASC, id DESC
+    """)
+    suspend fun getPersonalItems(userId: String): List<ShoppingItem>
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE householdId = :householdId AND deletedAt IS NULL
+        ORDER BY isPurchased ASC, id DESC
+    """)
+    suspend fun getHouseholdItems(householdId: String): List<ShoppingItem>
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE userId = :userId AND householdId IS NULL AND deletedAt IS NULL
+        ORDER BY isPurchased ASC, id DESC
+        LIMIT 2
+    """)
+    suspend fun getRecentPersonalItems(userId: String): List<ShoppingItem>
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE householdId = :householdId AND deletedAt IS NULL
+        ORDER BY isPurchased ASC, id DESC
+        LIMIT 2
+    """)
+    suspend fun getRecentHouseholdItems(householdId: String): List<ShoppingItem>
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE id = :itemId AND householdId = :householdId AND deletedAt IS NULL
+        LIMIT 1
+    """)
+    suspend fun getHouseholdItemById(itemId: Int, householdId: String): ShoppingItem?
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE userId = :userId
+          AND householdId IS NULL
+          AND deletedAt IS NULL
+          AND isPurchased = 0
+          AND LOWER(TRIM(itemName)) = LOWER(TRIM(:name)) COLLATE NOCASE
+        ORDER BY id DESC
+    """)
+    suspend fun findActiveUnpurchasedPersonalItemsByName(
+        userId: String,
+        name: String
+    ): List<ShoppingItem>
+
+    @Query("""
+        SELECT * FROM shopping_items
+        WHERE householdId = :householdId
+          AND deletedAt IS NULL
+          AND isPurchased = 0
+          AND LOWER(TRIM(itemName)) = LOWER(TRIM(:name)) COLLATE NOCASE
+        ORDER BY id DESC
+    """)
+    suspend fun findActiveUnpurchasedHouseholdItemsByName(
+        householdId: String,
+        name: String
+    ): List<ShoppingItem>
+
+    @Query("""
+        UPDATE shopping_items
+        SET deletedAt = :timestamp, updatedAt = :timestamp
+        WHERE id = :itemId AND householdId = :householdId
+    """)
+    suspend fun softDeleteHouseholdItemById(
+        itemId: Int,
+        householdId: String,
+        timestamp: Long
+    )
+
+    @Query("SELECT * FROM shopping_items WHERE householdId = :householdId")
+    suspend fun getAllHouseholdItemsIncludingDeleted(householdId: String): List<ShoppingItem>
 }
