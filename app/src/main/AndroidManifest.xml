@@ -64,6 +64,7 @@
 
         <activity android:name=".ui.ShoppingListActivity" android:exported="false" />
         <activity android:name=".ui.ProfileActivity" android:exported="false" />
+        <activity android:name=".ui.DietProfileActivity" android:exported="false" />
         <activity android:name=".ui.AddProductActivity" android:exported="false" />
         <activity android:name=".ui.ProductListActivity" android:exported="false" />
         <activity android:name=".ui.ResultActivity" android:exported="false" />

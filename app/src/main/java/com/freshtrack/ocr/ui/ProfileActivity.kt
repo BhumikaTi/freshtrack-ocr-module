@@ -77,6 +77,9 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowHousehold).setOnClickListener {
             explain(R.string.settings_our_home, R.string.settings_household_message)
         }
+        findViewById<View>(R.id.rowDiet).setOnClickListener {
+            startActivity(Intent(this, DietProfileActivity::class.java))
+        }
         findViewById<View>(R.id.rowLanguage).setOnClickListener {
             explain(R.string.settings_language, R.string.settings_language_message)
         }

@@ -15,6 +15,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import coil.load
+import com.freshtrack.ocr.DietChecker
+import com.freshtrack.ocr.DietProfileStore
+import com.freshtrack.ocr.DietWarning
+import com.freshtrack.ocr.ProductFacts
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.data.GuideBasis
 import com.freshtrack.ocr.data.GuideResult
@@ -92,6 +96,7 @@ class ProductResultActivity : AppCompatActivity() {
 
         showImage(product.imageUrl)
         showAllergens(product.allergens)
+        showDietCheck(product)
 
         findViewById<View>(R.id.ingredientsSection).visibility = View.VISIBLE
         findViewById<TextView>(R.id.ingredientsText).text =
@@ -214,6 +219,59 @@ class ProductResultActivity : AppCompatActivity() {
 
         warning.visibility = View.VISIBLE
         unknownNote.visibility = View.GONE
+    }
+
+    private fun showDietCheck(product: ProductInfo) {
+        val card = findViewById<View>(R.id.dietCard)
+        val profile = DietProfileStore.load(this)
+        if (profile.isEmpty) {
+            card.visibility = View.GONE
+            return
+        }
+
+        val n = product.nutriments
+        val warnings = DietChecker.check(
+            profile,
+            ProductFacts(
+                allergenTags = product.allergens,
+                ingredients = product.ingredientsText,
+                analysisTags = product.analysisTags,
+                sugarsPer100g = n?.sugarsPer100g,
+                saltPer100g = n?.saltPer100g,
+                saturatedFatPer100g = n?.saturatedFatPer100g
+            )
+        )
+        if (warnings.isEmpty()) {
+            card.visibility = View.GONE
+            return
+        }
+
+        val text = android.text.SpannableStringBuilder()
+        warnings.forEachIndexed { index, w ->
+            if (index > 0) text.append("\n\n")
+            val start = text.length
+            val marker = when (w.level) {
+                DietWarning.Level.DANGER -> "Warning: "
+                DietWarning.Level.CAUTION -> "Caution: "
+                DietWarning.Level.INFO -> "Note: "
+            }
+            text.append(marker).append(w.text)
+            val color = when (w.level) {
+                DietWarning.Level.DANGER -> getColor(R.color.error_bright)
+                DietWarning.Level.CAUTION -> getColor(R.color.warning_amber)
+                DietWarning.Level.INFO -> getColor(R.color.text_secondary)
+            }
+            text.setSpan(
+                android.text.style.ForegroundColorSpan(color),
+                start, start + marker.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            text.setSpan(
+                android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                start, start + marker.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        findViewById<TextView>(R.id.dietWarnings).text = text
+        card.visibility = View.VISIBLE
     }
 
     private fun buildNutritionText(product: ProductInfo): String {

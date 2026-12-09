@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diet_section">HEALTH</string>
+    <string name="diet_row_title">Dietary profile</string>
+    <string name="diet_row_hint">Allergies, diet and health conditions</string>
+    <string name="diet_title">Dietary profile</string>
+    <string name="diet_privacy">Saved only on this phone. Never uploaded or shared.</string>
+    <string name="diet_allergies">Allergies</string>
+    <string name="diet_diet">Diet</string>
+    <string name="diet_conditions">Health conditions</string>
+    <string name="diet_disclaimer">Warnings use product data that can be incomplete, and are not medical advice. Always read the packaging.</string>
+    <string name="diet_card_title">For your dietary profile</string>
+    <string name="diet_row_set">Set up</string>
+</resources>

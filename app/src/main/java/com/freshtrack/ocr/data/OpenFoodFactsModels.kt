@@ -20,7 +20,8 @@ data class OffProduct(
     val categories: String?,
     val nutriments: OffNutriments?,
     @SerializedName("ingredients_text") val ingredientsText: String?,
-    @SerializedName("allergens_tags") val allergensTags: List<String>?
+    @SerializedName("allergens_tags") val allergensTags: List<String>?,
+    @SerializedName("ingredients_analysis_tags") val ingredientsAnalysisTags: List<String>?
 )
 
 data class OffNutriments(

@@ -107,5 +107,6 @@ private fun OffProduct.toProductInfo(barcode: String): ProductInfo = ProductInfo
         )
     },
     ingredientsText = ingredientsText,
-    allergens = allergensTags?.map { it.removePrefix("en:") } ?: emptyList()
+    allergens = allergensTags?.map { it.removePrefix("en:") } ?: emptyList(),
+    analysisTags = ingredientsAnalysisTags?.map { it.removePrefix("en:") } ?: emptyList()
 )

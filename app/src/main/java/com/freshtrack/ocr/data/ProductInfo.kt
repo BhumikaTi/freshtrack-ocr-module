@@ -10,7 +10,8 @@ data class ProductInfo(
     val categories: String?,
     val nutriments: Nutriments?,
     val ingredientsText: String?,
-    val allergens: List<String>
+    val allergens: List<String>,
+    val analysisTags: List<String> = emptyList()
 )
 
 data class Nutriments(
