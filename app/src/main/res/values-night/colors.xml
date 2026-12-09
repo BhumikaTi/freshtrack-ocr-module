@@ -1,26 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background_dark">#121A16</color>
-    <color name="card_dark">#1C2821</color>
-    <color name="surface_dark">#24342B</color>
-    <color name="surface_elevated">#2A3B31</color>
-    <color name="green_primary">#95D4B4</color>
-    <color name="neon_green">#95D4B4</color>
-    <color name="neon_green_dim">#6BA58A</color>
-    <color name="primary_dark">#24483E</color>
-    <color name="text_primary">#EDF4EF</color>
-    <color name="text_secondary">#AFBEB4</color>
-    <color name="success_bright">#93D5AF</color>
-    <color name="warning_amber">#E4BC6B</color>
-    <color name="error_bright">#F0A09C</color>
-    <color name="border_light">#3B4D42</color>
-    <color name="on_primary">#10231A</color>
-    <color name="purchased_background">#263C2D</color>
-    <color name="warning_background">#3C321E</color>
-    <color name="error_background">#3D2525</color>
-    <color name="add_product_background">#2A4031</color>
-    <color name="add_product_border">#3B5541</color>
-    <color name="add_product_layer">#35503A</color>
-    <color name="add_product_layer_border">#577559</color>
+    <!-- Dark sage: the shared palette used by screens, cards, forms and dialogs. -->
+    <color name="background_dark">#0F1A15</color>
+    <color name="card_dark">#17261F</color>
+    <color name="surface_dark">#1E3129</color>
+    <color name="surface_elevated">#263D30</color>
+    <color name="green_primary">#9FDDBA</color>
+    <color name="neon_green">#9FDDBA</color>
+    <color name="neon_green_dim">#78B899</color>
+    <color name="primary_dark">#203A2E</color>
+    <color name="text_primary">#EAF2EC</color>
+    <color name="text_secondary">#A6B7AA</color>
+    <color name="success_bright">#9FDDBA</color>
+    <color name="warning_amber">#F1D58B</color>
+    <color name="error_bright">#F0ACA2</color>
+    <color name="border_light">#2C4034</color>
+    <color name="on_primary">#102319</color>
+    <color name="purchased_background">#203A2E</color>
+    <color name="warning_background">#3A3220</color>
+    <color name="error_background">#3F2623</color>
+    <color name="add_product_background">#1E3129</color>
+    <color name="add_product_border">#364F42</color>
+    <color name="add_product_layer">#2A4434</color>
+    <color name="add_product_layer_border">#466652</color>
+    <color name="home_overview_today">#3A3220</color>
+    <color name="home_overview_week">#203A2E</color>
+    <color name="home_overview_expired">#3F2623</color>
+    <color name="home_overview_today_text">#F1D58B</color>
+    <color name="home_overview_week_text">#9FDDBA</color>
+    <color name="home_overview_expired_text">#F0ACA2</color>
+    <color name="home_expired_text">#F0ACA2</color>
     <bool name="light_system_bars">false</bool>
 </resources>

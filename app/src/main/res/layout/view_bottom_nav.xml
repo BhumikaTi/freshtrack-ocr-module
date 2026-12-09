@@ -68,7 +68,7 @@
 
         </LinearLayout>
 
-        <!-- Space for the centre scan button -->
+        <!-- Space for the centre barcode scan button -->
         <View
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -131,8 +131,8 @@
         android:layout_width="64dp"
         android:layout_height="64dp"
         android:layout_gravity="top|center_horizontal"
-        android:contentDescription="Scan product"
-        android:src="@android:drawable/ic_menu_camera"
+        android:contentDescription="@string/nav_scan_barcode"
+        android:src="@drawable/ic_nav_barcode"
         app:backgroundTint="@color/green_primary"
         app:elevation="12dp"
         app:fabCustomSize="64dp"

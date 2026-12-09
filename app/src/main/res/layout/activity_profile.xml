@@ -129,9 +129,31 @@
 
             <TextView style="@style/SettingsSection" android:text="@string/settings_support" />
             <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
-                <LinearLayout android:id="@+id/rowFeedback" style="@style/SettingsRow">
-                    <TextView style="@style/SettingsLabel" android:text="@string/settings_feedback" />
-                    <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <LinearLayout android:id="@+id/rowFeedback" style="@style/SettingsRow">
+                        <TextView style="@style/SettingsLabel" android:text="@string/settings_feedback" />
+                        <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
+                    </LinearLayout>
+                    <View style="@style/SettingsDivider" />
+                    <LinearLayout android:id="@+id/rowFeatureRequest" style="@style/SettingsRow" android:clickable="false" android:focusable="false">
+                        <TextView style="@style/SettingsLabel" android:text="@string/settings_request_feature" />
+                        <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <TextView style="@style/SettingsSection" android:text="@string/settings_rate_share" />
+            <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                    <LinearLayout android:id="@+id/rowRateUs" style="@style/SettingsRow" android:clickable="false" android:focusable="false">
+                        <TextView style="@style/SettingsLabel" android:text="@string/settings_rate_us" />
+                        <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
+                    </LinearLayout>
+                    <View style="@style/SettingsDivider" />
+                    <LinearLayout android:id="@+id/rowShareApp" style="@style/SettingsRow" android:clickable="false" android:focusable="false">
+                        <TextView style="@style/SettingsLabel" android:text="@string/settings_share_app" />
+                        <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

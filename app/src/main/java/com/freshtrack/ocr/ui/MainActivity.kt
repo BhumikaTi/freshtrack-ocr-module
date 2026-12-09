@@ -3,14 +3,13 @@ package com.freshtrack.ocr.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -23,56 +22,41 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.AppTheme
-import com.freshtrack.ocr.ExpiredItem
-import com.freshtrack.ocr.QuantityUnits
+import com.freshtrack.ocr.HomeExpiryFilter
+import com.freshtrack.ocr.HomeExpiryItem
+import com.freshtrack.ocr.HomeExpiryOverview
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.ReminderSettings
-import com.freshtrack.ocr.StockRules
-import com.freshtrack.ocr.Urgency
-import com.freshtrack.ocr.UseFirstItem
-import com.freshtrack.ocr.UseFirstSelector
-import com.freshtrack.ocr.WasteStats
 import com.freshtrack.ocr.auth.CurrentUserProvider
-import com.freshtrack.ocr.auth.GuestSession
-import com.freshtrack.ocr.auth.SupabaseAuthRepository
-import com.freshtrack.ocr.data.ConsumptionEvent
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
-import com.freshtrack.ocr.data.ShoppingItem
 import com.freshtrack.ocr.sync.SyncManager
 import com.freshtrack.ocr.sync.SyncWorker
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.text.NumberFormat
 
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1001
-
-        /** How many items the Use First card shows on the home screen. */
-        private const val USE_FIRST_SHOWN = 5
-        private const val EXPIRED_SHOWN = 3
-
-        private val DATE_FORMAT: DateTimeFormatter =
-            DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.ENGLISH)
+        private const val SAVED_EXPIRY_FILTER = "home_expiry_filter"
     }
 
-    private lateinit var recentProductsContainer: LinearLayout
-    private lateinit var recentProductsEmpty: TextView
-    private lateinit var shoppingPreviewContainer: LinearLayout
-    private lateinit var shoppingEmpty: TextView
     private lateinit var useFirstContainer: LinearLayout
     private lateinit var useFirstEmpty: TextView
-    private lateinit var expiredTitle: TextView
-    private lateinit var monthStats: TextView
-    private lateinit var expiredContainer: LinearLayout
+    private lateinit var overviewCards: Map<HomeExpiryFilter, MaterialCardView>
+    private var selectedFilter = HomeExpiryFilter.USE_FIRST
+    private var overview = HomeExpiryOverview.from(emptyList())
+    private var hasProducts = false
+    private var dashboardMessage: Int? = null
+    private var dashboardJob: Job? = null
+    private var syncJob: Job? = null
 
     private val database by lazy {
         ProductDatabase.getDatabase(applicationContext)
@@ -99,99 +83,46 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         setupSystemBarInsets()
 
-        recentProductsContainer =
-            findViewById(R.id.layoutRecentProducts)
-
-        recentProductsEmpty =
-            findViewById(R.id.tvRecentProductsEmpty)
-
-        shoppingPreviewContainer =
-            findViewById(R.id.layoutShoppingPreview)
-
-        shoppingEmpty =
-            findViewById(R.id.tvShoppingListEmpty)
-
-        useFirstContainer =
-            findViewById(R.id.layoutUseFirst)
-
-        useFirstEmpty =
-            findViewById(R.id.tvUseFirstEmpty)
-
-        expiredTitle =
-            findViewById(R.id.tvExpiredTitle)
-
-        monthStats =
-            findViewById(R.id.tvMonthStats)
-
-        expiredContainer =
-            findViewById(R.id.layoutExpired)
+        useFirstContainer = findViewById(R.id.layoutUseFirst)
+        useFirstEmpty = findViewById(R.id.tvUseFirstEmpty)
+        selectedFilter = HomeExpiryFilter.entries.firstOrNull {
+            it.name == savedInstanceState?.getString(SAVED_EXPIRY_FILTER)
+        } ?: HomeExpiryFilter.USE_FIRST
+        setupExpiryOverview()
 
         requestNotificationPermission()
-        scheduleExpiryNotifications()
+        ReminderSettings.schedule(this)
         SyncWorker.schedulePeriodicSync(this)
 
-        findViewById<MaterialButton>(R.id.btnHomeScan)
-            .setOnClickListener {
-                startActivity(
-                    Intent(this, CameraScanActivity::class.java)
-                )
-            }
-
+        findViewById<MaterialButton>(R.id.btnHomeScan).setOnClickListener {
+            startActivity(Intent(this, CameraScanActivity::class.java))
+        }
         findViewById<MaterialButton>(R.id.btnHomePhoto).setOnClickListener {
             pickHomeProductPhoto.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         }
-
         findViewById<MaterialButton>(R.id.btnHomeType).setOnClickListener {
             startActivity(Intent(this, AddProductActivity::class.java))
         }
-
-        findViewById<MaterialButton>(R.id.btnMyProducts)
-            .setOnClickListener {
-                startActivity(
-                    Intent(this, ProductListActivity::class.java)
-                )
-            }
-
-        findViewById<MaterialButton>(R.id.btnViewShoppingList)
-            .setOnClickListener {
-                openShoppingList()
-            }
-
-        findViewById<MaterialButton>(R.id.btnAskAi)
-            .setOnClickListener {
-                startActivity(
-                    Intent(this, ChatActivity::class.java)
-                )
-            }
-
-        // Guest sees "Login" instead of "Logout".
-        val btnLogout = findViewById<MaterialButton>(R.id.btnLogout)
-        btnLogout.text = if (GuestSession.isGuestActive) "Login" else "Logout"
-
-        btnLogout.setOnClickListener {
-            logoutUser()
+        findViewById<MaterialButton>(R.id.btnAskAi).setOnClickListener {
+            startActivity(Intent(this, ChatActivity::class.java))
         }
-
-        findViewById<MaterialButton>(R.id.btnAddShoppingItem)
-            .setOnClickListener {
-                showAddShoppingItemDialog()
-            }
 
         setupBottomNav()
     }
 
     override fun onResume() {
         super.onResume()
-
-        if (::recentProductsContainer.isInitialized) {
-            loadRecentProducts()
-            loadUseFirst()
-            loadMonthStats()
-            loadShoppingPreview()
+        if (::useFirstContainer.isInitialized) {
+            loadDashboard()
             syncWithCloud()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(SAVED_EXPIRY_FILTER, selectedFilter.name)
+        super.onSaveInstanceState(outState)
     }
 
     private fun setupSystemBarInsets() {
@@ -225,338 +156,193 @@ class MainActivity : AppCompatActivity() {
     // ---------- BOTTOM NAV ----------
 
     private fun setupBottomNav() {
-        // Home: we are already here, so nothing to do.
         findViewById<View>(R.id.navProducts).setOnClickListener {
             startActivity(Intent(this, ProductListActivity::class.java))
         }
-
         findViewById<View>(R.id.btnNavScan).setOnClickListener {
-            startActivity(Intent(this, AddOptionsActivity::class.java))
+            startActivity(Intent(this, Barcodescanactivity::class.java))
         }
-
         findViewById<View>(R.id.navList).setOnClickListener {
-            openShoppingList()
+            startActivity(Intent(this, ShoppingListActivity::class.java))
         }
-
         findViewById<View>(R.id.navProfile).setOnClickListener {
             startActivity(Intent(this, ProfileActivity::class.java))
         }
-
         setSelectedNav(R.id.navHome)
     }
 
     private fun setSelectedNav(selectedId: Int) {
         val navItems = listOf(R.id.navHome, R.id.navProducts, R.id.navList, R.id.navProfile)
-
         navItems.forEach { id ->
             val color = if (id == selectedId) {
                 getColor(R.color.green_primary)
             } else {
                 getColor(R.color.text_secondary)
             }
-
             val item = findViewById<LinearLayout>(id)
             (item.getChildAt(0) as ImageView).setColorFilter(color)
             (item.getChildAt(1) as TextView).setTextColor(color)
         }
     }
 
-    // ---------- USED / WASTED THIS MONTH ----------
+    // ---------- EXPIRY OVERVIEW ----------
 
-    private fun loadMonthStats() {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-                if (userId.isNullOrBlank()) {
-                    monthStats.visibility = View.GONE
-                    return@launch
-                }
+    private fun setupExpiryOverview() {
+        overviewCards = mapOf(
+            HomeExpiryFilter.TODAY to findViewById(R.id.cardExpiryToday),
+            HomeExpiryFilter.NEXT_SEVEN_DAYS to findViewById(R.id.cardExpiryWeek),
+            HomeExpiryFilter.EXPIRED to findViewById(R.id.cardExpiryExpired)
+        )
 
-                val text = withContext(Dispatchers.IO) {
-                    val products = database.productDao().getAllProductsIncludingDeleted(userId)
-                    val events = database.consumptionEventDao().getAllEvents(userId)
-                    val stats = WasteStats.forMonth(YearMonth.now(), products, events)
-                    if (stats.used == 0.0 && stats.wasted == 0.0) null
-                    else WasteStats.format(stats)
-                }
-
-                if (text == null) {
-                    monthStats.visibility = View.GONE
-                } else {
-                    monthStats.text = text
-                    monthStats.visibility = View.VISIBLE
-                }
-            } catch (e: Exception) {
-                monthStats.visibility = View.GONE
+        fun configure(filter: HomeExpiryFilter, label: Int, color: Int, textColor: Int, icon: Int) {
+            val card = overviewCards.getValue(filter)
+            card.setCardBackgroundColor(getColor(color))
+            card.findViewById<TextView>(R.id.tvExpiryStatLabel).setText(label)
+            card.findViewById<TextView>(R.id.tvExpiryStatLabel).setTextColor(getColor(textColor))
+            card.findViewById<TextView>(R.id.tvExpiryStatCount).setTextColor(getColor(textColor))
+            card.findViewById<ImageView>(R.id.ivExpiryStatIcon).setImageResource(icon)
+            card.setOnClickListener {
+                selectedFilter = if (selectedFilter == filter) HomeExpiryFilter.USE_FIRST else filter
+                renderDashboard()
             }
+        }
+        configure(HomeExpiryFilter.TODAY, R.string.home_expiring_today,
+            R.color.home_overview_today, R.color.home_overview_today_text, R.drawable.ic_home_today)
+        configure(HomeExpiryFilter.NEXT_SEVEN_DAYS, R.string.home_next_seven_days,
+            R.color.home_overview_week, R.color.home_overview_week_text, R.drawable.ic_home_calendar)
+        configure(HomeExpiryFilter.EXPIRED, R.string.home_expired,
+            R.color.home_overview_expired, R.color.home_overview_expired_text, R.drawable.ic_home_expired)
+
+        findViewById<View>(R.id.btnResetExpiryFilter).setOnClickListener {
+            selectedFilter = HomeExpiryFilter.USE_FIRST
+            renderDashboard()
         }
     }
 
-    // ---------- CLOUD SYNC ----------
-
-    private fun syncWithCloud() {
-        lifecycleScope.launch {
+    private fun loadDashboard() {
+        dashboardJob?.cancel()
+        dashboardJob = lifecycleScope.launch {
             val userId = CurrentUserProvider.getUserId()
-            if (userId.isNullOrBlank()) return@launch
+            if (userId.isNullOrBlank()) {
+                overview = HomeExpiryOverview.from(emptyList())
+                hasProducts = false
+                dashboardMessage = R.string.home_login_for_overview
+                renderDashboard()
+                return@launch
+            }
+            try {
+                val (newOverview, anyProducts) = withContext(Dispatchers.IO) {
+                    val products = database.productDao().getAllProducts(userId)
+                    HomeExpiryOverview.from(products) to products.any { it.quantity > 0.0 }
+                }
+                if (CurrentUserProvider.getUserId() != userId) return@launch
+                overview = newOverview
+                hasProducts = anyProducts
+                dashboardMessage = null
+                renderDashboard()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                overview = HomeExpiryOverview.from(emptyList())
+                hasProducts = false
+                dashboardMessage = R.string.home_load_failed
+                renderDashboard()
+            }
+        }
+    }
 
-            val result = SyncManager.syncAll(applicationContext, userId)
-            if (result.isSuccess) {
-                loadRecentProducts()
-                loadUseFirst()
-                loadMonthStats()
-                loadShoppingPreview()
+    private fun renderDashboard() {
+        overviewCards.forEach { (filter, card) ->
+            val count = when (filter) {
+                HomeExpiryFilter.TODAY -> overview.expiringToday
+                HomeExpiryFilter.NEXT_SEVEN_DAYS -> overview.nextSevenDays
+                HomeExpiryFilter.EXPIRED -> overview.expired
+                HomeExpiryFilter.USE_FIRST -> 0
+            }
+            val selected = selectedFilter == filter
+            card.isSelected = selected
+            card.strokeWidth = if (selected) dp(2) else 0
+            ViewCompat.setStateDescription(card, if (selected) getString(R.string.home_filter_selected) else null)
+            card.findViewById<TextView>(R.id.tvExpiryStatCount).text =
+                NumberFormat.getIntegerInstance().format(count)
+            val label = card.findViewById<TextView>(R.id.tvExpiryStatLabel).text
+            card.contentDescription = getString(R.string.home_expiry_summary_accessibility, label, count)
+        }
+
+        val (title, hint) = when (selectedFilter) {
+            HomeExpiryFilter.USE_FIRST -> R.string.home_use_first to R.string.home_use_first_hint
+            HomeExpiryFilter.TODAY -> R.string.home_expiring_today to R.string.home_today_hint
+            HomeExpiryFilter.NEXT_SEVEN_DAYS -> R.string.home_next_seven_days to R.string.home_week_hint
+            HomeExpiryFilter.EXPIRED -> R.string.home_expired_products to R.string.home_expired_hint
+        }
+        findViewById<TextView>(R.id.tvUseFirstTitle).setText(title)
+        findViewById<TextView>(R.id.tvUseFirstHint).setText(hint)
+        findViewById<View>(R.id.btnResetExpiryFilter).visibility =
+            if (selectedFilter == HomeExpiryFilter.USE_FIRST) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.ivUseFirstLeaf).visibility =
+            if (selectedFilter == HomeExpiryFilter.USE_FIRST) View.VISIBLE else View.GONE
+
+        useFirstContainer.removeAllViews()
+        val items = overview.itemsFor(selectedFilter)
+        if (items.isEmpty() || dashboardMessage != null) {
+            val message = dashboardMessage ?: if (!hasProducts) R.string.home_no_products else when (selectedFilter) {
+                HomeExpiryFilter.USE_FIRST -> R.string.home_no_use_first
+                HomeExpiryFilter.TODAY -> R.string.home_no_expiring_today
+                HomeExpiryFilter.NEXT_SEVEN_DAYS -> R.string.home_no_expiring_week
+                HomeExpiryFilter.EXPIRED -> R.string.home_no_expired
+            }
+            useFirstEmpty.setText(message)
+            useFirstContainer.addView(useFirstEmpty)
+            return
+        }
+
+        items.forEachIndexed { index, item ->
+            if (index > 0) {
+                useFirstContainer.addView(View(this).apply {
+                    setBackgroundColor(getColor(R.color.border_light))
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, dp(1)
+                    ).apply { marginStart = dp(14); marginEnd = dp(14) }
+                })
+            }
+            useFirstContainer.addView(createExpiryRow(item))
+        }
+    }
+
+    private fun createExpiryRow(item: HomeExpiryItem): View {
+        val row = layoutInflater.inflate(R.layout.item_home_expiry, useFirstContainer, false)
+        row.findViewById<TextView>(R.id.tvHomeProductName).text = item.product.productName
+        val label = when (item.daysLeft) {
+            0 -> getString(R.string.home_expiry_today)
+            1 -> getString(R.string.home_expiry_tomorrow)
+            -1 -> getString(R.string.home_expired_yesterday)
+            else -> if (item.daysLeft < 0) {
+                resources.getQuantityString(R.plurals.home_expired_days_ago, -item.daysLeft, -item.daysLeft)
             } else {
-                // Retry automatically in the background as soon as internet is back
-                SyncWorker.enqueueOneTimeSync(applicationContext)
+                resources.getQuantityString(R.plurals.home_expiry_in_days, item.daysLeft, item.daysLeft)
             }
         }
-    }
-
-    // ---------- LOGOUT ----------
-
-    private fun logoutUser() {
-        lifecycleScope.launch {
-            try {
-                ReminderSettings.cancelAll(this@MainActivity)
-                if (GuestSession.isGuestActive) {
-                    // Guest has no account to sign out of. Just end guest mode.
-                    GuestSession.clear(this@MainActivity)
-                } else {
-                    withContext(Dispatchers.IO) {
-                        SupabaseAuthRepository().logout()
-                    }
-                }
-
-                // Go back to the welcome screen (Login / Sign up / Continue as guest).
-                val intent = Intent(
-                    this@MainActivity,
-                    WelcomeActivity::class.java
-                ).apply {
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                            Intent.FLAG_ACTIVITY_CLEAR_TASK
-                }
-
-                startActivity(intent)
-                finish()
-
-            } catch (exception: Exception) {
-                Toast.makeText(
-                    this@MainActivity,
-                    "Couldn't log out. Please try again.",
-                    Toast.LENGTH_SHORT
-                ).show()
+        row.findViewById<TextView>(R.id.tvHomeProductExpiry).apply {
+            text = label
+            setTextColor(getColor(when {
+                item.daysLeft < 0 -> R.color.home_expired_text
+                item.daysLeft == 0 -> R.color.home_overview_today_text
+                else -> R.color.home_overview_week_text
+            }))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(getColor(when {
+                    item.daysLeft < 0 -> R.color.home_overview_expired
+                    item.daysLeft == 0 -> R.color.home_overview_today
+                    else -> R.color.home_overview_week
+                }))
             }
         }
-    }
-
-    private fun openShoppingList() {
-        startActivity(
-            Intent(this, ShoppingListActivity::class.java)
+        row.contentDescription = getString(
+            R.string.home_expiry_row_accessibility, item.product.productName, label
         )
-    }
-
-    // ---------- PRODUCT PREVIEW ----------
-
-    private fun loadRecentProducts() {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-
-                if (userId.isNullOrBlank()) {
-                    showProductMessage(
-                        "Please log in to view your products."
-                    )
-                    return@launch
-                }
-
-                val products =
-                    database.productDao().getRecentProducts(userId)
-
-                displayRecentProducts(products)
-
-            } catch (exception: Exception) {
-                showProductMessage("Couldn't load products.")
-            }
-        }
-    }
-
-    private fun displayRecentProducts(products: List<Product>) {
-        recentProductsContainer.removeAllViews()
-
-        if (products.isEmpty()) {
-            showProductMessage(
-                "No products yet. Scan a product to get started."
-            )
-            return
-        }
-
-        recentProductsEmpty.visibility = View.GONE
-
-        products.forEach { product ->
-            recentProductsContainer.addView(
-                createProductCard(product)
-            )
-        }
-    }
-
-    private fun showProductMessage(message: String) {
-        recentProductsContainer.removeAllViews()
-        recentProductsEmpty.text = message
-        recentProductsEmpty.visibility = View.VISIBLE
-        recentProductsContainer.addView(recentProductsEmpty)
-    }
-
-    private fun createProductCard(
-        product: Product
-    ): MaterialCardView {
-
-        val card = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(86)
-            ).apply {
-                bottomMargin = dp(10)
-            }
-
-            radius = dp(18).toFloat()
-            cardElevation = 0f
-            setCardBackgroundColor(getColor(R.color.card_dark))
-            strokeWidth = dp(1)
-            strokeColor = getColor(R.color.border_light)
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(8))
-        }
-
-        val name = TextView(this).apply {
-            text = product.productName
-            textSize = 16f
-            setTextColor(getColor(R.color.text_primary))
-            setTypeface(null, android.graphics.Typeface.BOLD)
-        }
-
-        val expiry = TextView(this).apply {
-            text = "Expires: ${product.expiryDate}"
-            textSize = 13f
-            setPadding(0, dp(4), 0, 0)
-            setTextColor(getColor(R.color.text_secondary))
-        }
-
-        row.addView(name)
-        row.addView(expiry)
-        card.addView(row)
-
-        return card
-    }
-
-    // ---------- USE FIRST ----------
-
-    private fun loadUseFirst() {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-
-                if (userId.isNullOrBlank()) {
-                    showUseFirstMessage("Please log in to see what to use first.")
-                    showExpired(emptyList())
-                    return@launch
-                }
-
-                val products = database.productDao().getAllProducts(userId)
-                val result = UseFirstSelector.select(products)
-
-                displayUseFirst(result.top(USE_FIRST_SHOWN), result.useFirst.size)
-                showExpired(result.expired)
-
-            } catch (exception: Exception) {
-                showUseFirstMessage("Couldn't load this list.")
-                showExpired(emptyList())
-            }
-        }
-    }
-
-    private fun displayUseFirst(items: List<UseFirstItem>, total: Int) {
-        useFirstContainer.removeAllViews()
-
-        if (items.isEmpty()) {
-            showUseFirstMessage("No food to use first right now.")
-            return
-        }
-
-        items.forEach { item ->
-            useFirstContainer.addView(createUseFirstCard(item))
-        }
-
-        if (total > items.size) {
-            useFirstContainer.addView(
-                TextView(this).apply {
-                    text = "+ ${total - items.size} more in Your Products"
-                    textSize = 13f
-                    setTextColor(getColor(R.color.text_secondary))
-                    setPadding(dp(4), 0, 0, dp(4))
-                }
-            )
-        }
-    }
-
-    private fun showUseFirstMessage(message: String) {
-        useFirstContainer.removeAllViews()
-        useFirstEmpty.text = message
-        useFirstContainer.addView(useFirstEmpty)
-    }
-
-    private fun showExpired(items: List<ExpiredItem>) {
-        expiredContainer.removeAllViews()
-
-        if (items.isEmpty()) {
-            expiredTitle.visibility = View.GONE
-            expiredContainer.visibility = View.GONE
-            return
-        }
-
-        expiredTitle.visibility = View.VISIBLE
-        expiredContainer.visibility = View.VISIBLE
-
-        items.take(EXPIRED_SHOWN).forEach { item ->
-            expiredContainer.addView(createExpiredCard(item))
-        }
-
-        if (items.size > EXPIRED_SHOWN) {
-            expiredContainer.addView(
-                TextView(this).apply {
-                    text = "+ ${items.size - EXPIRED_SHOWN} more in Your Products"
-                    textSize = 13f
-                    setTextColor(getColor(R.color.text_secondary))
-                    setPadding(dp(4), 0, 0, dp(4))
-                }
-            )
-        }
-    }
-
-    private fun createUseFirstCard(item: UseFirstItem): MaterialCardView {
-
-        val (label, colorRes) = when (item.urgency) {
-            Urgency.TODAY -> "Expires today" to R.color.error_bright
-            Urgency.WITHIN_3_DAYS -> daysText(item.daysLeft) to R.color.error_bright
-            Urgency.THIS_WEEK -> daysText(item.daysLeft) to R.color.warning_amber
-            Urgency.LATER -> daysText(item.daysLeft) to R.color.text_secondary
-        }
-
-        val date = item.expiry.format(DATE_FORMAT)
-
-        return createItemCard(
-            title = item.product.productName,
-            subtitle = "$label  ·  $date" + stockSuffix(item.product),
-            subtitleColor = getColor(colorRes),
-            buttonText = "Used",
-            onButton = {
-                markUsed(item.product)
-            },
-            onCardClick = { openDetails(item.product) }
-        )
+        row.setOnClickListener { openDetails(item.product) }
+        return row
     }
 
     private fun openDetails(product: Product) {
@@ -566,392 +352,21 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun createExpiredCard(item: ExpiredItem): MaterialCardView {
+    // ---------- CLOUD SYNC ----------
 
-        val label =
-            if (item.daysAgo == 1) "Expired yesterday"
-            else "Expired ${item.daysAgo} days ago"
+    private fun syncWithCloud() {
+        if (syncJob?.isActive == true) return
+        syncJob = lifecycleScope.launch {
+            val userId = CurrentUserProvider.getUserId()
+            if (userId.isNullOrBlank()) return@launch
 
-        return createItemCard(
-            title = item.product.productName,
-            subtitle = "$label  ·  ${item.expiry.format(DATE_FORMAT)}",
-            subtitleColor = getColor(R.color.error_bright),
-            buttonText = "Remove",
-            onButton = {
-                removeProduct(item.product, "\"${item.product.productName}\" removed")
-            },
-            onCardClick = { openDetails(item.product) }
-        )
-    }
-
-    private fun createItemCard(
-        title: String,
-        subtitle: String,
-        subtitleColor: Int,
-        buttonText: String,
-        onButton: () -> Unit,
-        onCardClick: (() -> Unit)? = null
-    ): MaterialCardView {
-
-        val card = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(10)
+            val result = SyncManager.syncAll(applicationContext, userId)
+            if (CurrentUserProvider.getUserId() != userId) return@launch
+            if (result.isSuccess) {
+                loadDashboard()
+            } else {
+                SyncWorker.enqueueOneTimeSync(applicationContext)
             }
-
-            radius = dp(18).toFloat()
-            cardElevation = 0f
-            setCardBackgroundColor(getColor(R.color.card_dark))
-            strokeWidth = dp(1)
-            strokeColor = getColor(R.color.border_light)
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(10), dp(10))
-        }
-
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
-            )
-        }
-
-        texts.addView(
-            TextView(this).apply {
-                text = title
-                textSize = 16f
-                setTextColor(getColor(R.color.text_primary))
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-            }
-        )
-
-        texts.addView(
-            TextView(this).apply {
-                text = subtitle
-                textSize = 13f
-                setPadding(0, dp(4), 0, 0)
-                setTextColor(subtitleColor)
-            }
-        )
-
-        val button = MaterialButton(
-            this,
-            null,
-            com.google.android.material.R.attr.materialButtonOutlinedStyle
-        ).apply {
-            text = buttonText
-            setAllCaps(false)
-            textSize = 13f
-            minWidth = 0
-            minimumWidth = 0
-            setTextColor(getColor(R.color.green_primary))
-            setOnClickListener { onButton() }
-        }
-
-        if (onCardClick != null) {
-            card.setOnClickListener { onCardClick() }
-        }
-
-        row.addView(texts)
-        row.addView(button)
-        card.addView(row)
-
-        return card
-    }
-
-    private fun daysText(daysLeft: Int): String =
-        when {
-            daysLeft <= 0 -> "Expires today"
-            daysLeft == 1 -> "Expires tomorrow"
-            daysLeft > 60 -> "Expires later"
-            else -> "Expires in $daysLeft days"
-        }
-
-    /**
-     * "Used": takes one unit off the stock and records it in the consumption history.
-     * If that was the last unit the product is soft-deleted (history stays). Undo reverses it.
-     */
-    private fun markUsed(product: Product) {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-                if (userId.isNullOrBlank()) return@launch
-
-                val result = StockRules.consume(product.quantity, QuantityUnits.step(product.quantityUnit))
-                if (result.consumed <= 0.0) return@launch
-
-                val now = System.currentTimeMillis()
-
-                database.productDao().updateProduct(
-                    product.copy(
-                        quantity = result.remaining,
-                        deletedAt = if (result.usedUp) now else null,
-                        updatedAt = now
-                    )
-                )
-                database.consumptionEventDao().insertEvent(
-                    ConsumptionEvent(
-                        productSyncId = product.syncId,
-                        userId = userId,
-                        quantity = result.consumed,
-                        quantityUnit = product.quantityUnit,
-                        consumedAt = now
-                    )
-                )
-
-                loadRecentProducts()
-                loadUseFirst()
-                loadMonthStats()
-                syncWithCloud()
-
-                val name = product.productName
-                val message =
-                    if (result.usedUp) "\"$name\" used up"
-                    else "Used one \"$name\" (${QuantityUnits.format(result.remaining, product.quantityUnit)} left)"
-
-                Snackbar.make(findViewById(android.R.id.content), message, Snackbar.LENGTH_LONG)
-                    .setAction("UNDO") {
-                        lifecycleScope.launch {
-                            val undoAt = System.currentTimeMillis()
-
-                            database.productDao().updateProduct(
-                                product.copy(
-                                    quantity = StockRules.restore(result.remaining, result.consumed),
-                                    deletedAt = null,
-                                    updatedAt = undoAt
-                                )
-                            )
-                            // History is append-only: a negative entry cancels the earlier one.
-                            database.consumptionEventDao().insertEvent(
-                                ConsumptionEvent(
-                                    productSyncId = product.syncId,
-                                    userId = userId,
-                                    quantity = -result.consumed,
-                                    quantityUnit = product.quantityUnit,
-                                    consumedAt = undoAt
-                                )
-                            )
-
-                            loadRecentProducts()
-                            loadUseFirst()
-                            loadMonthStats()
-                            syncWithCloud()
-                        }
-                    }.show()
-
-            } catch (exception: Exception) {
-                Toast.makeText(this@MainActivity, "Couldn't update the product.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    /** " · 3 in stock" when there is more than one, otherwise nothing. */
-    private fun stockSuffix(product: Product): String =
-        if (QuantityUnits.showStock(product.quantity, product.quantityUnit))
-            "  ·  ${QuantityUnits.format(product.quantity, product.quantityUnit)} in stock"
-        else ""
-
-    private fun formatQuantity(value: Double): String =
-        if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.getDefault(), "%.2f", value)
-
-    /** Soft-deletes the product so deletion syncs to Supabase, with an Undo option. */
-    private fun removeProduct(product: Product, message: String) {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-
-                if (userId.isNullOrBlank()) return@launch
-
-                database.productDao().softDeleteProductById(
-                    productId = product.id,
-                    userId = userId,
-                    timestamp = System.currentTimeMillis()
-                )
-
-                loadRecentProducts()
-                loadUseFirst()
-                loadMonthStats()
-                syncWithCloud()
-
-                Snackbar.make(
-                    findViewById(android.R.id.content),
-                    message,
-                    Snackbar.LENGTH_LONG
-                ).setAction("UNDO") {
-                    lifecycleScope.launch {
-                        database.productDao().updateProduct(
-                            product.copy(
-                                deletedAt = null,
-                                updatedAt = System.currentTimeMillis()
-                            )
-                        )
-                        loadRecentProducts()
-                        loadUseFirst()
-                        loadMonthStats()
-                        syncWithCloud()
-                    }
-                }.show()
-
-            } catch (exception: Exception) {
-                Toast.makeText(
-                    this@MainActivity,
-                    "Couldn't update the product.",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
-    }
-
-    // ---------- SHOPPING LIST PREVIEW ----------
-
-    private fun loadShoppingPreview() {
-        lifecycleScope.launch {
-            try {
-                val userId = CurrentUserProvider.getUserId()
-
-                if (userId.isNullOrBlank()) {
-                    showShoppingMessage(
-                        "Please log in to view your shopping list."
-                    )
-                    return@launch
-                }
-
-                val items =
-                    database.shoppingItemDao().getRecentItems(userId)
-
-                displayShoppingPreview(items)
-
-            } catch (exception: Exception) {
-                showShoppingMessage(
-                    "Couldn't load shopping items."
-                )
-            }
-        }
-    }
-
-    private fun displayShoppingPreview(
-        items: List<ShoppingItem>
-    ) {
-        shoppingPreviewContainer.removeAllViews()
-
-        if (items.isEmpty()) {
-            showShoppingMessage("Your shopping list is empty.")
-            return
-        }
-
-        shoppingEmpty.visibility = View.GONE
-
-        items.forEach { item ->
-            shoppingPreviewContainer.addView(
-                createShoppingPreviewCard(item)
-            )
-        }
-    }
-
-    private fun showShoppingMessage(message: String) {
-        shoppingPreviewContainer.removeAllViews()
-        shoppingEmpty.text = message
-        shoppingEmpty.visibility = View.VISIBLE
-        shoppingPreviewContainer.addView(shoppingEmpty)
-    }
-
-    private fun createShoppingPreviewCard(
-        item: ShoppingItem
-    ): MaterialCardView {
-
-        val card = MaterialCardView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(8)
-            }
-
-            radius = dp(16).toFloat()
-            cardElevation = 0f
-
-            setCardBackgroundColor(
-                if (item.isPurchased) {
-                    getColor(R.color.purchased_background)
-                } else {
-                    getColor(R.color.card_dark)
-                }
-            )
-
-            strokeWidth = dp(1)
-            strokeColor = getColor(R.color.border_light)
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-        }
-
-        val details = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-
-        val name = TextView(this).apply {
-            text = item.itemName
-            textSize = 15f
-            setTextColor(getColor(R.color.text_primary))
-
-            if (item.isPurchased) {
-                paint.isStrikeThruText = true
-            }
-        }
-
-        val quantity = TextView(this).apply {
-            text = "Quantity: ${QuantityUnits.format(item.quantity, item.quantityUnit)}"
-            textSize = 12f
-            setPadding(0, dp(3), 0, 0)
-            setTextColor(getColor(R.color.text_secondary))
-        }
-
-        details.addView(name)
-        details.addView(quantity)
-
-        row.addView(
-            details,
-            LinearLayout.LayoutParams(
-                0,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                1f
-            )
-        )
-
-        if (item.isPurchased) {
-            val status = TextView(this).apply {
-                text = "Purchased"
-                textSize = 12f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(R.color.green_primary))
-            }
-
-            row.addView(status)
-        }
-
-        card.addView(row)
-
-        return card
-    }
-
-    // ---------- ADD SHOPPING ITEM ----------
-
-    private fun showAddShoppingItemDialog() {
-        AddShoppingItemDialog.show(this) {
-            loadShoppingPreview()
-            syncWithCloud()
         }
     }
 
@@ -961,24 +376,14 @@ class MainActivity : AppCompatActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     private fun requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-
-            if (
-                ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    NOTIFICATION_PERMISSION_REQUEST_CODE
-                )
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST_CODE
+            )
         }
-    }
-
-    private fun scheduleExpiryNotifications() {
-        ReminderSettings.schedule(this)
     }
 }

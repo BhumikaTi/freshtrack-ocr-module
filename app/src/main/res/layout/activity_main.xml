@@ -21,7 +21,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingStart="24dp"
-            android:paddingTop="55dp"
+            android:paddingTop="28dp"
             android:paddingEnd="24dp"
             android:paddingBottom="100dp">
 
@@ -70,228 +70,132 @@
                 app:strokeColor="@color/green_primary"
                 app:strokeWidth="1dp" />
 
-            <!-- Use First -->
+            <!-- Expiry Overview -->
             <TextView
-                android:id="@+id/tvUseFirstTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="28dp"
-                android:text="Use First"
+                android:text="@string/home_expiry_overview"
                 android:textColor="@color/text_primary"
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/tvUseFirstHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Use these first"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-
-            <!-- Dynamic Use First list -->
             <LinearLayout
-                android:id="@+id/layoutUseFirst"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:orientation="vertical">
+                android:orientation="horizontal"
+                android:baselineAligned="false">
 
-                <TextView
-                    android:id="@+id/tvUseFirstEmpty"
-                    android:layout_width="match_parent"
+                <include
+                    android:id="@+id/cardExpiryToday"
+                    layout="@layout/view_home_expiry_stat"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:padding="16dp"
-                    android:text="Scan some food to see what to use first."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
+                    android:layout_weight="1" />
 
+                <include
+                    android:id="@+id/cardExpiryWeek"
+                    layout="@layout/view_home_expiry_stat"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1" />
+
+                <include
+                    android:id="@+id/cardExpiryExpired"
+                    layout="@layout/view_home_expiry_stat"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1" />
             </LinearLayout>
 
-            <!-- Expired items: check and throw away -->
-            <TextView
-                android:id="@+id/tvExpiredTitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Expired. Check and throw away"
-                android:textColor="@color/error_bright"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-
-            <LinearLayout
-                android:id="@+id/layoutExpired"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:orientation="vertical"
-                android:visibility="gone" />
-
-            <!-- Monthly used / wasted -->
-            <TextView
-                android:id="@+id/tvMonthStats"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text=""
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <!-- Your Products Heading -->
+            <!-- Compact Use First list, also used for the selected overview filter. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginTop="26dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
-                <TextView
-                    android:id="@+id/tvProductsTitle"
+                <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Your Products"
-                    android:textColor="@color/text_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvUseFirstTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/home_use_first"
+                        android:textColor="@color/text_primary"
+                        android:textSize="19sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvUseFirstHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="@string/home_use_first_hint"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/ivUseFirstLeaf"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_add_product_leaf"
+                    app:tint="@color/green_primary" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnMyProducts"
+                    android:id="@+id/btnResetExpiryFilter"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
+                    android:layout_height="48dp"
+                    android:minWidth="48dp"
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
-                    android:text="@string/home_see_all"
+                    android:text="@string/home_reset_filter"
                     android:textAllCaps="false"
                     android:textColor="@color/green_primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:background="@android:color/transparent"
-                    app:backgroundTint="@android:color/transparent"
-                    app:cornerRadius="12dp"
-                    app:elevation="0dp" />
-
+                    android:textSize="12sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
-            <!-- Dynamic Recent Products -->
-            <LinearLayout
-                android:id="@+id/layoutRecentProducts"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:orientation="vertical">
+                android:clipToOutline="true"
+                app:cardBackgroundColor="@color/card_dark"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/border_light"
+                app:strokeWidth="1dp">
 
-                <TextView
-                    android:id="@+id/tvRecentProductsEmpty"
+                <LinearLayout
+                    android:id="@+id/layoutUseFirst"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:padding="16dp"
-                    android:text="No products yet. Scan a product to get started."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
+                    android:orientation="vertical">
 
-            </LinearLayout>
-
-            <!-- Shopping List Heading -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvShoppingListTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Shopping List"
-                    android:textColor="@color/text_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnViewShoppingList"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="View all"
-                    android:textAllCaps="false"
-                    android:textColor="@color/green_primary"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:background="@android:color/transparent"
-                    app:backgroundTint="@android:color/transparent"
-                    app:cornerRadius="12dp"
-                    app:elevation="0dp" />
-
-            </LinearLayout>
-
-            <!-- Dynamic Shopping List Preview -->
-            <LinearLayout
-                android:id="@+id/layoutShoppingPreview"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvShoppingListEmpty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:padding="16dp"
-                    android:text="Your shopping list is empty."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
-
-            </LinearLayout>
-
-            <!-- Add Shopping Item Button -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAddShoppingItem"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="@color/green_primary"
-                android:text="+ Add item"
-                android:textAllCaps="false"
-                android:textColor="@color/on_primary"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                app:cornerRadius="14dp" />
-
-            <!-- Status -->
-            <TextView
-                android:id="@+id/tvStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:gravity="center"
-                android:text=""
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnLogout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Logout"
-                android:layout_margin="16dp" />
+                    <TextView
+                        android:id="@+id/tvUseFirstEmpty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="64dp"
+                        android:padding="16dp"
+                        android:gravity="center"
+                        android:text="@string/home_no_products"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>
     </ScrollView>

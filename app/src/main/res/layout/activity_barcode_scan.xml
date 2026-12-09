@@ -42,7 +42,8 @@
         android:background="@drawable/bg_circle_button"
         android:contentDescription="Toggle flashlight"
         android:padding="14dp"
-        android:src="@android:drawable/ic_menu_camera" />
+        android:src="@drawable/ic_flashlight"
+        android:tint="#FFFFFF" />
 
     <ImageButton
         android:id="@+id/galleryButton"

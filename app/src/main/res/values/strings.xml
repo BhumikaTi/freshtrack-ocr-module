@@ -66,4 +66,6 @@
     <string name="button_delete">Delete</string>
     <string name="button_add_product">+ Add Product</string>
 
+    <string name="nav_scan_barcode">Scan barcode</string>
+
 </resources>

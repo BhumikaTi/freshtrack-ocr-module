@@ -37,6 +37,13 @@
     <color name="add_product_border">#D6E4D5</color>
     <color name="add_product_layer">#DBE8D6</color>
     <color name="add_product_layer_border">#C4D7BF</color>
+    <color name="home_overview_today">#FAF0DD</color>
+    <color name="home_overview_week">#EDF3ED</color>
+    <color name="home_overview_expired">#F8EAE4</color>
+    <color name="home_overview_today_text">@color/text_primary</color>
+    <color name="home_overview_week_text">@color/text_primary</color>
+    <color name="home_overview_expired_text">@color/text_primary</color>
+    <color name="home_expired_text">#965241</color>
     <bool name="light_system_bars">true</bool>
 
 </resources>

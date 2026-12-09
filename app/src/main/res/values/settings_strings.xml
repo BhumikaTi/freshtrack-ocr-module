@@ -31,6 +31,10 @@
     <string name="settings_feedback_share">Share your feedback</string>
     <string name="settings_feedback_empty">Please write your feedback first.</string>
     <string name="settings_no_share_app">No app is available to share feedback.</string>
+    <string name="settings_request_feature">Request a feature</string>
+    <string name="settings_rate_share">RATE &amp; SHARE</string>
+    <string name="settings_rate_us">Rate us</string>
+    <string name="settings_share_app">Share app</string>
     <string name="settings_about_section">ABOUT</string>
     <string name="settings_about">About us</string>
     <string name="settings_about_message">FreshTrack helps you track product expiry dates, manage your shopping list, and use what you have before it goes to waste.</string>

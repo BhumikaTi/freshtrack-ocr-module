@@ -123,7 +123,7 @@ class ProfileActivity : AppCompatActivity() {
             startActivity(Intent(this, ProductListActivity::class.java))
         }
         findViewById<View>(R.id.btnNavScan).setOnClickListener {
-            startActivity(Intent(this, AddOptionsActivity::class.java))
+            startActivity(Intent(this, Barcodescanactivity::class.java))
         }
         findViewById<View>(R.id.navList).setOnClickListener {
             startActivity(Intent(this, ShoppingListActivity::class.java))

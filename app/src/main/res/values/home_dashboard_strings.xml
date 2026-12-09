@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_expiry_overview">Expiry Overview</string>
+    <string name="home_expiring_today">Expiring today</string>
+    <string name="home_next_seven_days">Next 7 days</string>
+    <string name="home_expired">Expired</string>
+    <string name="home_expired_products">Expired products</string>
+    <string name="home_use_first">Use First</string>
+    <string name="home_use_first_hint">Use these first.</string>
+    <string name="home_today_hint">Use these first.</string>
+    <string name="home_week_hint">Coming up soon.</string>
+    <string name="home_expired_hint">Review before use.</string>
+    <string name="home_reset_filter">Reset</string>
+    <string name="home_expiry_today">Today</string>
+    <string name="home_expiry_tomorrow">Tomorrow</string>
+    <string name="home_expired_yesterday">Expired yesterday</string>
+    <string name="home_no_use_first">Nothing to use first right now.</string>
+    <string name="home_no_expiring_today">No products expiring today.</string>
+    <string name="home_no_expiring_week">No products expiring in the next 7 days.</string>
+    <string name="home_no_expired">No expired products.</string>
+    <string name="home_no_products">No products yet. Scan a product to get started.</string>
+    <string name="home_load_failed">Couldn\'t load your expiry overview.</string>
+    <string name="home_login_for_overview">Please log in to view your expiry overview.</string>
+    <string name="home_expiry_summary_accessibility">%1$s, %2$d products</string>
+    <string name="home_expiry_row_accessibility">%1$s, %2$s. View details.</string>
+    <string name="home_filter_selected">Selected</string>
+    <plurals name="home_expiry_in_days">
+        <item quantity="one">In %d day</item>
+        <item quantity="other">In %d days</item>
+    </plurals>
+    <plurals name="home_expired_days_ago">
+        <item quantity="one">Expired %d day ago</item>
+        <item quantity="other">Expired %d days ago</item>
+    </plurals>
+</resources>

@@ -12,11 +12,11 @@ object ProductCategories {
     val TREE: LinkedHashMap<String, List<String>> = linkedMapOf(
         "Food" to listOf(
             "Dairy", "Bakery", "Snacks", "Beverages", "Frozen Food",
-            "Fruits & Vegetables", "Meat & Seafood", "Pantry", OTHER
+            "Fruits & Vegetables", "Meat & Seafood", "Pantry", "Sauces", "Spices", OTHER
         ),
-        "Medicines" to listOf("Tablets", "Syrups", "Capsules", "First Aid", OTHER),
+        "Medicines" to listOf("Tablets", "Syrups", "Capsules", "First Aid", "Vitamins & Supplements", OTHER),
         "Cosmetics" to listOf("Skincare", "Haircare", "Makeup", "Fragrance", OTHER),
-        "Personal Care" to listOf("Oral Care", "Bath & Body", "Shaving", OTHER),
+        "Personal Care" to listOf("Oral Care", "Bath & Body", "Shaving", "Sanitary", OTHER),
         "Household" to listOf("Cleaning Supplies", "Laundry", OTHER),
         "Pet Supplies" to listOf("Pet Food", "Pet Care", OTHER),
         "Other" to listOf(OTHER)
