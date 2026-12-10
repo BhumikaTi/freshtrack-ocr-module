@@ -50,8 +50,6 @@ class AddProductActivity : AppCompatActivity() {
         ReminderOption("2 weeks before", 14),
         ReminderOption("1 month before", 30),
         ReminderOption("3 months before", 90),
-        ReminderOption("6 months before", 180),
-        ReminderOption("1 year before", 365),
         ReminderOption("Custom...", null, isCustom = true)
     )
 
