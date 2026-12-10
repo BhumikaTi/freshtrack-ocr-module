@@ -16,6 +16,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.QuantityUnits
+import com.freshtrack.ocr.data.InventoryRepository
+import com.freshtrack.ocr.auth.InventorySession
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.ProductDatabase
@@ -191,6 +193,9 @@ object AddShoppingItemDialog {
             }
         }
 
+        val inventory = InventoryRepository(activity)
+        view.findViewById<TextView>(R.id.tvShoppingDialogTitle).text = "Add item · ${InventorySession.label(activity)}"
+
         val dialog = AlertDialog.Builder(activity)
             .setView(view)
             .create()
@@ -228,10 +233,7 @@ object AddShoppingItemDialog {
                     val shoppingDao = ProductDatabase.getDatabase(activity.applicationContext)
                         .shoppingItemDao()
 
-                    val matches = shoppingDao.findActiveUnpurchasedItemsByName(
-                        userId = userId,
-                        name = name
-                    )
+                    val matches = inventory.itemMatches(name)
 
                     var mergedItem: ShoppingItem? = null
                     for (existing in matches) {
@@ -268,7 +270,8 @@ object AddShoppingItemDialog {
                                 itemName = name,
                                 quantity = quantity,
                                 quantityUnit = selectedUnitCode,
-                                userId = userId
+                                userId = userId,
+                                householdId = inventory.scope.householdId
                             )
                         )
                         Toast.makeText(

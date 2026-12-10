@@ -6,6 +6,7 @@ import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.freshtrack.ocr.data.InventoryRepository
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
@@ -89,7 +90,11 @@ class ResultActivity : AppCompatActivity() {
             btnSaveProduct.isEnabled = false
 
             lifecycleScope.launch {
+                val inventory = InventoryRepository(this@ResultActivity)
+                inventory.requireAccess()
                 val product = Product(
+                    userId = inventory.scope.userId,
+                    householdId = inventory.scope.householdId,
                     productName = enteredProductName,
                     expiryDate = enteredExpiryDate,
                     rawOcrText =

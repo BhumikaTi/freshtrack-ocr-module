@@ -76,7 +76,7 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowReminderDays).setOnClickListener { chooseReminderDays() }
         findViewById<View>(R.id.rowReminderTime).setOnClickListener { chooseReminderTime() }
         findViewById<View>(R.id.rowHousehold).setOnClickListener {
-            explain(R.string.settings_our_home, R.string.settings_household_message)
+            startActivity(Intent(this, HouseholdActivity::class.java))
         }
         findViewById<View>(R.id.rowDiet).setOnClickListener {
             startActivity(Intent(this, DietProfileActivity::class.java))
@@ -94,6 +94,10 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnProfileLogout).setOnClickListener {
             if (isGuest) openLogin() else confirmLogout()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
         loadProfile()
     }
 
@@ -174,6 +178,7 @@ class ProfileActivity : AppCompatActivity() {
                 findViewById<MaterialButton>(R.id.btnProfileLogout).setText(
                     if (isGuest) R.string.settings_guest_login else R.string.settings_logout
                 )
+                refreshHouseholdSummary()
                 refreshReminders()
             } catch (e: CancellationException) {
                 throw e
@@ -181,6 +186,17 @@ class ProfileActivity : AppCompatActivity() {
                 toast(R.string.settings_profile_load_failed)
             }
         }
+    }
+
+    private fun refreshHouseholdSummary() {
+        val household = accountId?.let { HouseholdSession.cached(this@ProfileActivity, it) }
+        findViewById<TextView>(R.id.tvHouseholdName).text = household?.name ?: getString(R.string.settings_our_home)
+        findViewById<TextView>(R.id.tvHouseholdHint).text = when {
+            isGuest -> "Log in to share an inventory"
+            household != null -> "Shared products and shopping list"
+            else -> "Keep essentials together with your household"
+        }
+        findViewById<TextView>(R.id.tvHouseholdValue).text = if (household == null) "Create or join ›" else "Manage ›"
     }
 
     private fun displayName() {

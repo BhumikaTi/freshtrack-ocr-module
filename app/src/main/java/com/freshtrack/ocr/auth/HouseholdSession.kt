@@ -2,11 +2,13 @@ package com.freshtrack.ocr.auth
 
 import android.content.Context
 import android.util.Log
+import androidx.room.withTransaction
 import com.freshtrack.ocr.data.ProductDatabase
 import com.freshtrack.ocr.sync.RemoteHousehold
 import com.freshtrack.ocr.sync.RemoteHouseholdMember
 import com.freshtrack.ocr.sync.toLocal
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,15 +70,26 @@ object HouseholdSession {
             if (!usable(userId)) return@withContext Result.success(null)
             try {
                 val supabase = SupabaseClientProvider.client
-                val dao = ProductDatabase.getDatabase(context).householdDao()
+                supabase.auth.awaitInitialization()
+                check(supabase.auth.currentUserOrNull()?.id == userId) { "Please log in again." }
+                val database = ProductDatabase.getDatabase(context)
+                val dao = database.householdDao()
 
                 val mine = supabase.from("household_members")
                     .select { filter { eq("user_id", userId) } }
                     .decodeList<RemoteHouseholdMember>()
                     .firstOrNull()
 
+                check(supabase.auth.currentUserOrNull()?.id == userId) { "Your account changed." }
                 if (mine == null) {
-                    dao.getMembershipForUser(userId)?.let { dao.removeMember(it.householdId, userId) }
+                    val previous = cached(context, userId)?.id
+                    database.withTransaction {
+                        dao.getMembershipForUser(userId)?.let { dao.removeMember(it.householdId, userId) }
+                        if (previous != null) {
+                            database.productDao().clearHouseholdCache(previous)
+                            database.shoppingItemDao().clearHouseholdCache(previous)
+                        }
+                    }
                     save(context, userId, null)
                     return@withContext Result.success(null)
                 }
@@ -91,8 +104,18 @@ object HouseholdSession {
                     .select { filter { eq("household_id", mine.householdId) } }
                     .decodeList<RemoteHouseholdMember>()
 
-                dao.upsertHousehold(household.toLocal())
-                dao.upsertMembers(members.map { it.toLocal() })
+                check(supabase.auth.currentUserOrNull()?.id == userId) { "Your account changed." }
+                database.withTransaction {
+                    val previous = cached(context, userId)?.id
+                    if (previous != null && previous != household.id) {
+                        dao.removeMember(previous, userId)
+                        database.productDao().clearHouseholdCache(previous)
+                        database.shoppingItemDao().clearHouseholdCache(previous)
+                    }
+                    dao.upsertHousehold(household.toLocal())
+                    dao.clearMembersForHousehold(household.id)
+                    dao.upsertMembers(members.map { it.toLocal() })
+                }
 
                 val active = ActiveHousehold(
                     id = household.id,

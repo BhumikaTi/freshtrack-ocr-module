@@ -7,6 +7,10 @@ import com.freshtrack.ocr.auth.SupabaseClientProvider
 import com.freshtrack.ocr.data.ProductDatabase
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
+import com.freshtrack.ocr.auth.CurrentUserProvider
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,9 +18,14 @@ object SyncManager {
 
     private const val TAG = "FreshTrackSync"
 
+    private val syncMutex = Mutex()
+
     suspend fun syncAll(context: Context, userId: String): Result<Unit> =
+        syncMutex.withLock { syncLocked(context, userId) }
+
+    private suspend fun syncLocked(context: Context, userId: String): Result<Unit> =
         withContext(Dispatchers.IO) {
-            if (userId.isBlank()) {
+            if (userId.isBlank() || userId == CurrentUserProvider.GUEST_USER_ID) {
                 return@withContext Result.failure(IllegalArgumentException("User not logged in"))
             }
 
@@ -31,7 +40,8 @@ object SyncManager {
                     return@withContext Result.failure(IllegalStateException("No active Supabase session"))
                 }
 
-                HouseholdSession.refresh(context, userId)
+                check(supabase.auth.currentUserOrNull()?.id == userId) { "Your account changed." }
+                HouseholdSession.refresh(context, userId).getOrThrow()
                 val householdId = HouseholdSession.activeHouseholdId(context, userId)
 
                 val db = ProductDatabase.getDatabase(context)
@@ -44,7 +54,7 @@ object SyncManager {
                     .select {
                         filter { eq("user_id", userId) }
                     }
-                    .decodeList<RemoteProduct>()
+                    .decodeList<RemoteProduct>().filter { it.householdId == null }
                 val householdRemoteProducts = if (householdId == null) emptyList() else
                     supabase.from("products")
                         .select {
@@ -76,8 +86,13 @@ object SyncManager {
                     remote == null || local.updatedAt > remote.toLocal().updatedAt
                 }
                 if (productsToPush.isNotEmpty()) {
-                    supabase.from("products").upsert(productsToPush.map { it.toRemote() }) {
-                        onConflict = "id"
+                    for (product in productsToPush) {
+                        check(supabase.auth.currentUserOrNull()?.id == userId) { "Your account changed." }
+                        if (product.syncId in remoteProductMap) {
+                            supabase.from("products").update(product.toRemote()) { filter { eq("id", product.syncId) } }
+                        } else {
+                            supabase.from("products").upsert(product.toRemote()) { onConflict = "id" }
+                        }
                     }
                     Log.d(TAG, "Pushed ${productsToPush.size} products")
                 }
@@ -87,7 +102,7 @@ object SyncManager {
                     .select {
                         filter { eq("user_id", userId) }
                     }
-                    .decodeList<RemoteShoppingItem>()
+                    .decodeList<RemoteShoppingItem>().filter { it.householdId == null }
                 val householdRemoteShopping = if (householdId == null) emptyList() else
                     supabase.from("shopping_items")
                         .select {
@@ -119,8 +134,13 @@ object SyncManager {
                     remote == null || local.updatedAt > remote.toLocal().updatedAt
                 }
                 if (shoppingToPush.isNotEmpty()) {
-                    supabase.from("shopping_items").upsert(shoppingToPush.map { it.toRemote() }) {
-                        onConflict = "id"
+                    for (item in shoppingToPush) {
+                        check(supabase.auth.currentUserOrNull()?.id == userId) { "Your account changed." }
+                        if (item.syncId in remoteShoppingMap) {
+                            supabase.from("shopping_items").update(item.toRemote()) { filter { eq("id", item.syncId) } }
+                        } else {
+                            supabase.from("shopping_items").upsert(item.toRemote()) { onConflict = "id" }
+                        }
                     }
                     Log.d(TAG, "Pushed ${shoppingToPush.size} shopping items")
                 }
@@ -152,6 +172,8 @@ object SyncManager {
                 }
 
                 Result.success(Unit)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Sync failed: ${e.message}", e)
                 Result.failure(e)

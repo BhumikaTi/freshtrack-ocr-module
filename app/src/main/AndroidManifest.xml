@@ -46,6 +46,8 @@
         </receiver>
 
         <!-- Welcome screen: the app's launcher. Login, Sign up, or Continue as guest -->
+        <activity android:name=".ui.HouseholdActivity" android:exported="false" />
+
         <activity
             android:name=".ui.WelcomeActivity"
             android:exported="true">

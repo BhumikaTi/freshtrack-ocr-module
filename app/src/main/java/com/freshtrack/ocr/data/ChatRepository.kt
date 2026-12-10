@@ -33,16 +33,18 @@ class ChatRepository(
     private val service: GeminiService = GeminiClient.service,
     private val apiKey: String = GeminiClient.credential
 ) {
+    private val inventory by lazy { InventoryRepository(appContext) }
+
     suspend fun loadLocalContext(): LocalContext = withContext(Dispatchers.IO) {
         val userId = CurrentUserProvider.getUserId()
             ?: return@withContext LocalContext(products = emptyList())
 
-        val products = productDao.getAllProducts(userId)
-        val shopping = shoppingDao.getAllItems(userId)
+        val products = inventory.products()
+        val shopping = inventory.items()
             .filter { !it.isPurchased }
             .map { it.itemName }
         val month = try {
-            WasteStats.forMonth(
+            if (inventory.scope.householdId != null) null else WasteStats.forMonth(
                 YearMonth.now(),
                 productDao.getAllProductsIncludingDeleted(userId),
                 consumptionDao.getAllEvents(userId)
@@ -58,6 +60,7 @@ class ChatRepository(
             ?: return@withContext "Please log in or continue as a guest first."
 
         try {
+            inventory.requireAccess()
             val now = System.currentTimeMillis()
             val message = when (action) {
                 is LocalAction.AddToShopping -> {
@@ -66,6 +69,7 @@ class ChatRepository(
                             itemName = action.name,
                             quantity = action.quantity.toDouble(),
                             userId = userId,
+                            householdId = inventory.scope.householdId,
                             updatedAt = now
                         )
                     )
@@ -81,6 +85,7 @@ class ChatRepository(
                             category = action.category,
                             location = action.location,
                             userId = userId,
+                            householdId = inventory.scope.householdId,
                             quantity = action.quantity.toDouble(),
                             updatedAt = now
                         )
@@ -90,7 +95,7 @@ class ChatRepository(
 
                 is LocalAction.MarkUsed -> {
                     val product = productDao.getProductBySyncId(action.productSyncId)
-                    if (product == null || product.deletedAt != null) {
+                    if (product == null || product.deletedAt != null || !inventory.scope.contains(product.userId, product.householdId)) {
                         return@withContext "I couldn't find that product any more."
                     }
                     val result = StockRules.consume(product.quantity, com.freshtrack.ocr.QuantityUnits.step(product.quantityUnit))
@@ -241,7 +246,7 @@ class ChatRepository(
                 if (userId == null) {
                     "Please log in to use your product list."
                 } else {
-                    val products = productDao.getAllProducts(userId)
+                    val products = inventory.products()
                         .take(MAX_PRODUCTS)
 
                     if (products.isEmpty()) {

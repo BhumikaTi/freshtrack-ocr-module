@@ -7,6 +7,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.freshtrack.ocr.auth.InventorySession
+import com.freshtrack.ocr.data.InventoryRepository
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.ProductDao
@@ -18,6 +22,8 @@ import java.util.Date
 import java.util.Locale
 
 class ProductDetailsActivity : AppCompatActivity() {
+
+    private val inventory by lazy { InventoryRepository(this, InventorySession.fromIntent(this, intent)) }
 
     private lateinit var productDao: ProductDao
 
@@ -47,11 +53,13 @@ class ProductDetailsActivity : AppCompatActivity() {
         if (productId != -1) {
 
             lifecycleScope.launch {
+                try {
 
+                SupabaseClientProvider.client.auth.awaitInitialization()
                 val userId = CurrentUserProvider.getUserId()
                     ?: return@launch
 
-                val product = productDao.getProductById(productId, userId)
+                val product = inventory.product(productId)
 
                 if (product != null) {
 
@@ -181,6 +189,7 @@ class ProductDetailsActivity : AppCompatActivity() {
                             product.barcode
                         )
 
+                        intent.putExtra(InventorySession.EXTRA_HOUSEHOLD_ID, product.householdId)
                         startActivity(intent)
                     }
 
@@ -235,19 +244,16 @@ class ProductDetailsActivity : AppCompatActivity() {
                                         val currentUserId = CurrentUserProvider.getUserId()
                                             ?: return@launch
 
-                                        productDao.softDeleteProductById(
-                                            productId = productId,
-                                            userId = currentUserId,
-                                            timestamp = System.currentTimeMillis()
-                                        )
-
-                                        Toast.makeText(
-                                            this@ProductDetailsActivity,
-                                            "Product deleted",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-
-                                        finish()
+                                        try {
+                                            inventory.deleteProduct(productId)
+                                            com.freshtrack.ocr.sync.SyncWorker.enqueueOneTimeSync(applicationContext)
+                                            Toast.makeText(this@ProductDetailsActivity, "Product deleted", Toast.LENGTH_SHORT).show()
+                                            finish()
+                                        } catch (e: kotlinx.coroutines.CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            Toast.makeText(this@ProductDetailsActivity, "This product is no longer available in your inventory.", Toast.LENGTH_LONG).show()
+                                        }
                                     }
                                 }
                                 .create()
@@ -300,6 +306,12 @@ class ProductDetailsActivity : AppCompatActivity() {
                         dialog.show()
                     }
 
+                }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Toast.makeText(this@ProductDetailsActivity, "This product is no longer available in your inventory.", Toast.LENGTH_LONG).show()
+                    finish()
                 }
             }
         }

@@ -68,7 +68,7 @@ interface ShoppingItemDao {
     @Query("SELECT * FROM shopping_items WHERE syncId = :syncId LIMIT 1")
     suspend fun getItemBySyncId(syncId: String): ShoppingItem?
 
-    @Query("SELECT * FROM shopping_items WHERE userId = :userId")
+    @Query("SELECT * FROM shopping_items WHERE userId = :userId AND householdId IS NULL")
     suspend fun getAllItemsIncludingDeleted(userId: String): List<ShoppingItem>
 
     @Query("""
@@ -157,4 +157,7 @@ interface ShoppingItemDao {
 
     @Query("SELECT * FROM shopping_items WHERE householdId = :householdId")
     suspend fun getAllHouseholdItemsIncludingDeleted(householdId: String): List<ShoppingItem>
+
+    @Query("DELETE FROM shopping_items WHERE householdId = :householdId")
+    suspend fun clearHouseholdCache(householdId: String)
 }

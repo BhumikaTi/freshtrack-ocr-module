@@ -21,6 +21,8 @@ import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
+import com.freshtrack.ocr.data.InventoryRepository
+import com.freshtrack.ocr.auth.InventorySession
 import com.freshtrack.ocr.sync.SyncManager
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -135,15 +137,23 @@ class ProductListActivity : AppCompatActivity() {
     }
 
     private fun loadProducts() {
+        InventoryScopePicker.bind(this, findViewById(R.id.btnInventoryScope)) { loadProducts() }
         loadJob?.cancel()
 
         loadJob = lifecycleScope.launch {
             val userId = CurrentUserProvider.getUserId()
                 ?: return@launch
 
-            allProducts = productDao.getAllProducts(userId)
-
-            applySearchAndFilter()
+            try {
+                allProducts = InventoryRepository(this@ProductListActivity).products()
+                applySearchAndFilter()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                allProducts = emptyList()
+                applySearchAndFilter()
+                android.widget.Toast.makeText(this@ProductListActivity, "Couldn't load this inventory. Reopen the screen and try again.", android.widget.Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -228,6 +238,7 @@ class ProductListActivity : AppCompatActivity() {
     }
 
     private fun createProductCard(product: Product) {
+        val targetInventory = InventoryRepository(this)
         val card = MaterialCardView(this)
 
         card.setCardBackgroundColor(getColor(R.color.card_dark))
@@ -349,6 +360,7 @@ class ProductListActivity : AppCompatActivity() {
             intent.putExtra("location", product.location)
             intent.putExtra("barcode", product.barcode)
 
+            intent.putExtra(InventorySession.EXTRA_HOUSEHOLD_ID, product.householdId)
             startActivity(intent)
         }
 
@@ -363,14 +375,16 @@ class ProductListActivity : AppCompatActivity() {
                         val userId = CurrentUserProvider.getUserId()
                             ?: return@launch
 
-                        productDao.softDeleteProductById(
-                            productId = product.id,
-                            userId = userId,
-                            timestamp = System.currentTimeMillis()
-                        )
-
-                        loadProducts()
-                        syncWithCloud()
+                        try {
+                            targetInventory.deleteProduct(product.id)
+                            loadProducts()
+                            syncWithCloud()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(this@ProductListActivity, "This product is no longer available in this inventory.", android.widget.Toast.LENGTH_LONG).show()
+                            loadProducts()
+                        }
                     }
                 }
                 .show()
@@ -445,6 +459,7 @@ class ProductListActivity : AppCompatActivity() {
         card.setOnClickListener {
             val intent = Intent(this, ProductDetailsActivity::class.java)
             intent.putExtra("productId", product.id)
+            intent.putExtra(InventorySession.EXTRA_HOUSEHOLD_ID, product.householdId)
             startActivity(intent)
         }
 

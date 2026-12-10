@@ -31,6 +31,8 @@ import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductCategories
 import com.freshtrack.ocr.data.ProductDao
 import com.freshtrack.ocr.data.ProductDatabase
+import com.freshtrack.ocr.data.InventoryRepository
+import com.freshtrack.ocr.auth.InventorySession
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Job
@@ -38,6 +40,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class AddProductActivity : AppCompatActivity() {
+    private val inventory by lazy { InventoryRepository(this, InventorySession.fromIntent(this, intent)) }
 
     private data class ReminderOption(val label: String, val days: Int?, val isCustom: Boolean = false)
 
@@ -267,9 +270,8 @@ class AddProductActivity : AppCompatActivity() {
 
         // When editing, show stock, unit, and custom reminder setting.
         productId?.let { editingId ->
-            lifecycleScope.launch {
-                val userId = CurrentUserProvider.getUserId() ?: return@launch
-                val current = productDao.getProductById(editingId, userId) ?: return@launch
+            launchSave {
+                val current = inventory.product(editingId) ?: return@launchSave
                 etQuantity.setText(QuantityUnits.number(current.quantity))
                 actvUnit.setText(QuantityUnits.labelFor(current.quantityUnit), false)
                 selectedReminderDays = current.reminderDaysBefore
@@ -297,6 +299,9 @@ class AddProductActivity : AppCompatActivity() {
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         }
+
+        findViewById<android.widget.TextView>(R.id.tvAddProductSubtitle).text =
+            "Inventory: " + (inventory.scope.householdId?.let { com.freshtrack.ocr.auth.HouseholdSession.cached(this, inventory.scope.userId)?.name } ?: "Personal")
 
         btnSaveProduct.setOnClickListener {
             saveProduct()
@@ -536,7 +541,7 @@ class AddProductActivity : AppCompatActivity() {
         // Prevent accidental double-tap duplicates while saving.
         btnSaveProduct.isEnabled = false
 
-        lifecycleScope.launch {
+        launchSave {
             // Both new and edited products must belong to the signed-in user (or guest).
             val userId = CurrentUserProvider.getUserId()
             if (userId.isNullOrBlank()) {
@@ -546,9 +551,10 @@ class AddProductActivity : AppCompatActivity() {
                     "Please log in again to save products.",
                     Toast.LENGTH_LONG
                 ).show()
-                return@launch
+                return@launchSave
             }
 
+            inventory.requireAccess()
             val existingId = productId
 
             if (existingId == null) {
@@ -561,12 +567,14 @@ class AddProductActivity : AppCompatActivity() {
                     barcode = barcode,
                     imageUrl = imageUrl,
                     userId = userId,
+                    householdId = inventory.scope.householdId,
                     quantity = quantity,
                     quantityUnit = unitCode,
                     reminderDaysBefore = selectedReminderDays
                 )
 
-                val matches = productDao.findActiveProductsByName(userId, productName)
+                inventory.requireAccess()
+                val matches = inventory.productMatches(productName)
 
                 if (matches.isNotEmpty()) {
                     DuplicateProductHelper.showDuplicateDialog(
@@ -575,7 +583,8 @@ class AddProductActivity : AppCompatActivity() {
                         newQuantityUnit = unitCode,
                         matches = matches,
                         onMerge = { existing ->
-                            lifecycleScope.launch {
+                            launchSave {
+                                inventory.requireAccess()
                                 val combinedQty = DuplicateProductHelper.combineQuantities(
                                     existingQty = existing.quantity,
                                     existingUnit = existing.quantityUnit,
@@ -600,7 +609,7 @@ class AddProductActivity : AppCompatActivity() {
                             }
                         },
                         onSaveSeparate = {
-                            lifecycleScope.launch {
+                            launchSave {
                                 productDao.insertProduct(newProduct)
                                 Toast.makeText(
                                     this@AddProductActivity,
@@ -614,7 +623,7 @@ class AddProductActivity : AppCompatActivity() {
                             btnSaveProduct.isEnabled = true
                         }
                     )
-                    return@launch
+                    return@launchSave
                 }
 
                 productDao.insertProduct(newProduct)
@@ -626,7 +635,7 @@ class AddProductActivity : AppCompatActivity() {
                 finishAndOpenProductList()
             } else {
                 // Only allow editing a product owned by the current user.
-                val existing = productDao.getProductById(existingId, userId)
+                val existing = inventory.product(existingId)
 
                 if (existing == null) {
                     btnSaveProduct.isEnabled = true
@@ -635,7 +644,7 @@ class AddProductActivity : AppCompatActivity() {
                         "Product not found in your account.",
                         Toast.LENGTH_LONG
                     ).show()
-                    return@launch
+                    return@launchSave
                 }
 
                 val updatedProduct = existing.copy(
@@ -660,7 +669,22 @@ class AddProductActivity : AppCompatActivity() {
         }
     }
 
+    private fun launchSave(action: suspend () -> Unit) {
+        lifecycleScope.launch {
+            try {
+                inventory.requireAccess()
+                action()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                btnSaveProduct.isEnabled = true
+                Toast.makeText(this@AddProductActivity, "Couldn't save in this inventory. Reopen the screen and try again.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     private fun finishAndOpenProductList() {
+        InventorySession.select(this, inventory.scope.householdId)
         // Return to Product List (its onResume will sync this change to Supabase).
         val intent = Intent(
             this@AddProductActivity,

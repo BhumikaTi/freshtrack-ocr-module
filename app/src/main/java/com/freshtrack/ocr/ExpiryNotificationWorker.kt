@@ -14,6 +14,8 @@ import androidx.core.app.TaskStackBuilder
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.freshtrack.ocr.auth.HouseholdSession
+import com.freshtrack.ocr.auth.InventorySession
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.auth.GuestSession
 import com.freshtrack.ocr.auth.SupabaseClientProvider
@@ -58,12 +60,13 @@ class ExpiryNotifier(private val applicationContext: Context) {
         } ?: return
 
         val database = ProductDatabase.getDatabase(applicationContext)
-        val products = database.productDao().getAllProducts(userId)
+        val products = database.productDao().getAccessibleProducts(userId, HouseholdSession.cached(applicationContext, userId)?.id)
 
         val today = LocalDate.now()
         val defaultNotificationDays = ReminderSettings.days(applicationContext, userId)
 
         for (product in products) {
+            if (product.quantity <= 0.0) continue
             val expiryDate = parseExpiryDate(product.expiryDate) ?: continue
 
             val daysRemaining = ChronoUnit.DAYS.between(today, expiryDate)
@@ -115,6 +118,7 @@ class ExpiryNotifier(private val applicationContext: Context) {
             addNextIntent(
                 Intent(applicationContext, ProductDetailsActivity::class.java)
                     .putExtra("productId", product.id)
+                    .putExtra(InventorySession.EXTRA_HOUSEHOLD_ID, product.householdId)
             )
             getPendingIntent(
                 notificationId,

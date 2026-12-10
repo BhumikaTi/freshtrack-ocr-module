@@ -16,6 +16,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.room.withTransaction
 import com.freshtrack.ocr.QuantityUnits
+import com.freshtrack.ocr.InventoryScope
+import com.freshtrack.ocr.data.InventoryRepository
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
@@ -31,6 +33,8 @@ class ShoppingListActivity : AppCompatActivity() {
     private lateinit var itemsContainer: LinearLayout
     private lateinit var emptyMessage: TextView
     private lateinit var filterContainer: LinearLayout
+
+    private fun inventoryFor(item: ShoppingItem) = InventoryRepository(this, InventoryScope(requireNotNull(CurrentUserProvider.getUserId()), item.householdId))
 
     private var allItems: List<ShoppingItem> = emptyList()
     private var selectedFilter = Filter.ALL
@@ -167,12 +171,13 @@ class ShoppingListActivity : AppCompatActivity() {
     }
 
     private fun loadItems() {
+        InventoryScopePicker.bind(this, findViewById(R.id.btnInventoryScope)) { loadItems() }
         lifecycleScope.launch {
             try {
                 val userId = CurrentUserProvider.getUserId()
                     ?: return@launch
 
-                allItems = shoppingDao.getAllItems(userId)
+                allItems = InventoryRepository(this@ShoppingListActivity).items()
                 displayItems(allItems)
 
             } catch (exception: Exception) {
@@ -316,11 +321,7 @@ class ShoppingListActivity : AppCompatActivity() {
                                 val userId = CurrentUserProvider.getUserId()
                                     ?: return@launch
 
-                                shoppingDao.softDeleteItemById(
-                                    itemId = item.id,
-                                    userId = userId,
-                                    timestamp = System.currentTimeMillis()
-                                )
+                                inventoryFor(item).deleteItem(item.id)
 
                                 loadItems()
                                 syncWithCloud()
@@ -357,10 +358,7 @@ class ShoppingListActivity : AppCompatActivity() {
                             return@launch
                         }
 
-                    val latest = shoppingDao.getItemById(
-                        item.id,
-                        userId
-                    )
+                    val latest = inventoryFor(item).item(item.id)
 
                     if (latest == null) {
                         showToast("Shopping item no longer exists")
@@ -581,7 +579,7 @@ class ShoppingListActivity : AppCompatActivity() {
                 val userId = CurrentUserProvider.getUserId()
                     ?: throw IllegalStateException("Please log in again")
 
-                val latest = shoppingDao.getItemById(item.id, userId)
+                val latest = inventoryFor(item).item(item.id)
                     ?: throw IllegalStateException("Shopping item no longer exists")
 
                 shoppingDao.updateItem(
@@ -640,19 +638,13 @@ class ShoppingListActivity : AppCompatActivity() {
 
                 database.withTransaction {
 
-                    val latest = shoppingDao.getItemById(
-                        item.id,
-                        userId
-                    ) ?: throw IllegalStateException(
+                    val latest = inventoryFor(item).item(item.id) ?: throw IllegalStateException(
                         "Shopping item no longer exists"
                     )
 
                     if (!latest.inventoryTransferred) {
                         val cleanName = latest.itemName.trim().replace(Regex("\\s+"), " ")
-                        val existingMatches = productDao.findActiveProductsByName(
-                            userId = userId,
-                            name = cleanName
-                        )
+                        val existingMatches = inventoryFor(latest).productMatches(cleanName)
                         val exactMatch = existingMatches.firstOrNull { existing ->
                             existing.expiryDate.trim().equals(expiryDate.trim(), ignoreCase = true) &&
                                     DuplicateProductHelper.combineQuantities(
@@ -687,6 +679,7 @@ class ShoppingListActivity : AppCompatActivity() {
                                     category = latest.category,
                                     location = "",
                                     userId = userId,
+                                    householdId = latest.householdId,
                                     quantity = latest.quantity,
                                     quantityUnit = latest.quantityUnit
                                 )

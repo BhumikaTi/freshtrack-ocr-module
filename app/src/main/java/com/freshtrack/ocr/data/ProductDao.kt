@@ -54,8 +54,15 @@ interface ProductDao {
     @Query("SELECT * FROM Product WHERE syncId = :syncId LIMIT 1")
     suspend fun getProductBySyncId(syncId: String): Product?
 
-    @Query("SELECT * FROM Product WHERE userId = :userId")
+    @Query("SELECT * FROM Product WHERE userId = :userId AND householdId IS NULL")
     suspend fun getAllProductsIncludingDeleted(userId: String): List<Product>
+
+    @Query("""
+        SELECT * FROM Product WHERE deletedAt IS NULL AND (
+            (userId = :userId AND householdId IS NULL) OR householdId = :householdId
+        )
+    """)
+    suspend fun getAccessibleProducts(userId: String, householdId: String?): List<Product>
 
     @Query("""
         UPDATE Product
@@ -149,4 +156,7 @@ interface ProductDao {
 
     @Query("SELECT * FROM Product WHERE householdId = :householdId")
     suspend fun getAllHouseholdProductsIncludingDeleted(householdId: String): List<Product>
+
+    @Query("DELETE FROM Product WHERE householdId = :householdId")
+    suspend fun clearHouseholdCache(householdId: String)
 }

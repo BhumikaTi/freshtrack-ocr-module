@@ -13,6 +13,8 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.freshtrack.ocr.auth.CurrentUserProvider
+import com.freshtrack.ocr.auth.SupabaseClientProvider
+import io.github.jan.supabase.auth.auth
 import java.util.concurrent.TimeUnit
 
 class SyncWorker(
@@ -21,7 +23,8 @@ class SyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        val userId = CurrentUserProvider.getUserId()
+        SupabaseClientProvider.client.auth.awaitInitialization()
+        val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id
         if (userId.isNullOrBlank()) {
             Log.d(TAG, "Background sync skipped: no logged-in user")
             return Result.success()

@@ -27,9 +27,11 @@ import com.freshtrack.ocr.HomeExpiryItem
 import com.freshtrack.ocr.HomeExpiryOverview
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.ReminderSettings
+import com.freshtrack.ocr.auth.InventorySession
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.data.Product
 import com.freshtrack.ocr.data.ProductDatabase
+import com.freshtrack.ocr.data.InventoryRepository
 import com.freshtrack.ocr.sync.SyncManager
 import com.freshtrack.ocr.sync.SyncWorker
 import com.google.android.material.button.MaterialButton
@@ -220,6 +222,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadDashboard() {
+        InventoryScopePicker.bind(this, findViewById(R.id.btnInventoryScope)) {
+            selectedFilter = HomeExpiryFilter.USE_FIRST
+            loadDashboard()
+        }
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
             val userId = CurrentUserProvider.getUserId()
@@ -232,7 +238,7 @@ class MainActivity : AppCompatActivity() {
             }
             try {
                 val (newOverview, anyProducts) = withContext(Dispatchers.IO) {
-                    val products = database.productDao().getAllProducts(userId)
+                    val products = InventoryRepository(this@MainActivity).products()
                     HomeExpiryOverview.from(products) to products.any { it.quantity > 0.0 }
                 }
                 if (CurrentUserProvider.getUserId() != userId) return@launch
@@ -348,6 +354,7 @@ class MainActivity : AppCompatActivity() {
     private fun openDetails(product: Product) {
         startActivity(
             Intent(this, ProductDetailsActivity::class.java)
+                .putExtra(InventorySession.EXTRA_HOUSEHOLD_ID, product.householdId)
                 .putExtra("productId", product.id)
         )
     }
