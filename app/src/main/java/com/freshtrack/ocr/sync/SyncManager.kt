@@ -2,6 +2,7 @@ package com.freshtrack.ocr.sync
 
 import android.content.Context
 import android.util.Log
+import com.freshtrack.ocr.auth.HouseholdSession
 import com.freshtrack.ocr.auth.SupabaseClientProvider
 import com.freshtrack.ocr.data.ProductDatabase
 import io.github.jan.supabase.auth.auth
@@ -30,17 +31,27 @@ object SyncManager {
                     return@withContext Result.failure(IllegalStateException("No active Supabase session"))
                 }
 
+                HouseholdSession.refresh(context, userId)
+                val householdId = HouseholdSession.activeHouseholdId(context, userId)
+
                 val db = ProductDatabase.getDatabase(context)
                 val productDao = db.productDao()
                 val shoppingDao = db.shoppingItemDao()
                 val consumptionDao = db.consumptionEventDao()
 
                 // 1. PULL products from Supabase -> Room
-                val remoteProducts = supabase.from("products")
+                val personalRemoteProducts = supabase.from("products")
                     .select {
                         filter { eq("user_id", userId) }
                     }
                     .decodeList<RemoteProduct>()
+                val householdRemoteProducts = if (householdId == null) emptyList() else
+                    supabase.from("products")
+                        .select {
+                            filter { eq("household_id", householdId) }
+                        }
+                        .decodeList<RemoteProduct>()
+                val remoteProducts = (personalRemoteProducts + householdRemoteProducts).distinctBy { it.syncId }
 
                 val remoteProductMap = remoteProducts.associateBy { it.syncId }
 
@@ -56,7 +67,10 @@ object SyncManager {
                 Log.d(TAG, "Pulled ${remoteProducts.size} products")
 
                 // 2. PUSH only new or newer local products -> Supabase
-                val localProducts = productDao.getAllProductsIncludingDeleted(userId)
+                val localProducts = (
+                        productDao.getAllProductsIncludingDeleted(userId) +
+                                (if (householdId == null) emptyList() else productDao.getAllHouseholdProductsIncludingDeleted(householdId))
+                        ).distinctBy { it.syncId }
                 val productsToPush = localProducts.filter { local ->
                     val remote = remoteProductMap[local.syncId]
                     remote == null || local.updatedAt > remote.toLocal().updatedAt
@@ -69,11 +83,18 @@ object SyncManager {
                 }
 
                 // 3. PULL shopping items from Supabase -> Room
-                val remoteShopping = supabase.from("shopping_items")
+                val personalRemoteShopping = supabase.from("shopping_items")
                     .select {
                         filter { eq("user_id", userId) }
                     }
                     .decodeList<RemoteShoppingItem>()
+                val householdRemoteShopping = if (householdId == null) emptyList() else
+                    supabase.from("shopping_items")
+                        .select {
+                            filter { eq("household_id", householdId) }
+                        }
+                        .decodeList<RemoteShoppingItem>()
+                val remoteShopping = (personalRemoteShopping + householdRemoteShopping).distinctBy { it.syncId }
 
                 val remoteShoppingMap = remoteShopping.associateBy { it.syncId }
 
@@ -89,7 +110,10 @@ object SyncManager {
                 Log.d(TAG, "Pulled ${remoteShopping.size} shopping items")
 
                 // 4. PUSH only new or newer local shopping items -> Supabase
-                val localShopping = shoppingDao.getAllItemsIncludingDeleted(userId)
+                val localShopping = (
+                        shoppingDao.getAllItemsIncludingDeleted(userId) +
+                                (if (householdId == null) emptyList() else shoppingDao.getAllHouseholdItemsIncludingDeleted(householdId))
+                        ).distinctBy { it.syncId }
                 val shoppingToPush = localShopping.filter { local ->
                     val remote = remoteShoppingMap[local.syncId]
                     remote == null || local.updatedAt > remote.toLocal().updatedAt

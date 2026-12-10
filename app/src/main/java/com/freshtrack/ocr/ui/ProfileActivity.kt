@@ -32,6 +32,7 @@ import com.freshtrack.ocr.R
 import com.freshtrack.ocr.ReminderSettings
 import com.freshtrack.ocr.auth.CurrentUserProvider
 import com.freshtrack.ocr.auth.GuestSession
+import com.freshtrack.ocr.auth.HouseholdSession
 import com.freshtrack.ocr.auth.SupabaseAuthRepository
 import com.freshtrack.ocr.auth.SupabaseClientProvider
 import com.google.android.material.button.MaterialButton
@@ -466,6 +467,7 @@ class ProfileActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 ReminderSettings.cancelAll(this@ProfileActivity)
+                HouseholdSession.clear(this@ProfileActivity)
                 withContext(Dispatchers.IO) { SupabaseAuthRepository().logout() }
                 GuestSession.clear(this@ProfileActivity)
                 startActivity(Intent(this@ProfileActivity, WelcomeActivity::class.java).apply {
