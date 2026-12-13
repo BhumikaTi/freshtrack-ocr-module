@@ -22,6 +22,19 @@
         android:layout_height="match_parent" />
 
     <!-- ROTATE -->
+    <ImageButton
+        android:id="@id/btnScreenBack"
+        android:layout_width="@dimen/screen_back_touch_size"
+        android:layout_height="@dimen/screen_back_touch_size"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="@dimen/screen_header_top_spacing"
+        android:background="@drawable/bg_circle_button"
+        android:contentDescription="@string/back"
+        android:padding="12dp"
+        android:src="@drawable/ic_arrow_back"
+        android:tint="@color/text_primary" />
+
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/btnRotate"
         android:layout_width="52dp"
@@ -58,7 +71,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_marginTop="35dp"
+        android:layout_marginTop="@dimen/screen_header_top_spacing"
         android:layout_marginEnd="20dp"
         android:contentDescription="Scan image"
         app:backgroundTint="@color/green_primary"

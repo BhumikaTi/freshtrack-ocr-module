@@ -17,7 +17,8 @@ interface OpenFoodFactsService {
     companion object {
         const val FIELDS =
             "code,status,status_verbose,product_name,brands,image_url,quantity," +
-                    "product_type,categories,nutriments,ingredients_text,allergens_tags"
+                    "product_type,categories,nutriments,ingredients_text,allergens_tags," +
+                    "ingredients_analysis_tags,traces_tags"
 
         fun create(): OpenFoodFactsService = ApiClients.openFoodFacts
     }

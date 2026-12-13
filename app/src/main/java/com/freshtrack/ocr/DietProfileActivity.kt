@@ -35,7 +35,7 @@ class DietProfileActivity : AppCompatActivity() {
 
     private fun fill(group: ChipGroup, options: List<DietOptions.Option>, selected: Set<String>) {
         options.forEach { option ->
-            val chip = Chip(this).apply {
+            val chip = (layoutInflater.inflate(R.layout.item_diet_chip, group, false) as Chip).apply {
                 id = android.view.View.generateViewId()
                 text = option.label
                 tag = option.key

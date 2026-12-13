@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <string name="app_name">FreshTrack OCR</string>
+    <string name="app_name">FreshTrack</string>
 
     <string name="camera_permission_denied">Camera permission denied — cannot open live scan.</string>
     <string name="no_image_selected">No image selected.</string>

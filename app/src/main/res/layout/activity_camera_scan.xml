@@ -38,6 +38,20 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
+    <ImageButton
+        android:id="@id/btnScreenBack"
+        android:layout_width="@dimen/screen_back_touch_size"
+        android:layout_height="@dimen/screen_back_touch_size"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="@dimen/screen_header_top_spacing"
+        android:background="@drawable/bg_circle_button"
+        android:contentDescription="@string/back"
+        android:padding="12dp"
+        android:src="@drawable/ic_arrow_back"
+        app:tint="@android:color/white"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/btnCapture"
         android:layout_width="wrap_content"

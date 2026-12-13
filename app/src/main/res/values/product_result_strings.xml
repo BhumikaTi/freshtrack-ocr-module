@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="product_result_not_available">Not available</string>
+    <string name="product_result_basis">Per 100 g</string>
+    <string name="product_result_contains">Contains: %1$s</string>
+    <string name="product_result_traces">May contain: %1$s</string>
+    <string name="product_result_allergens_unknown">Declared allergens not available. This does not mean the product is allergen-free. Check the packaging.</string>
+    <string name="product_result_guide_hint">An optional AI explanation. Sends the product name and ingredients (no photo) to Google Gemini.</string>
+    <string name="product_result_hide_guide">Hide guide</string>
+    <string name="product_result_show_guide">Show guide</string>
+    <string name="product_result_source_note">Product listing data may be incomplete. Check the packaging for current ingredients, allergens and nutrition.</string>
+</resources>

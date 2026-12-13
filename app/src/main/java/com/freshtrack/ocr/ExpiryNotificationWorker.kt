@@ -60,7 +60,8 @@ class ExpiryNotifier(private val applicationContext: Context) {
         } ?: return
 
         val database = ProductDatabase.getDatabase(applicationContext)
-        val products = database.productDao().getAccessibleProducts(userId, HouseholdSession.cached(applicationContext, userId)?.id)
+        val household = HouseholdSession.cached(applicationContext, userId)
+        val products = database.productDao().getAccessibleProducts(userId, household?.id)
 
         val today = LocalDate.now()
         val defaultNotificationDays = ReminderSettings.days(applicationContext, userId)
@@ -82,7 +83,14 @@ class ExpiryNotifier(private val applicationContext: Context) {
                 sendExpiryNotification(
                     product = product,
                     daysRemaining = daysRemaining,
-                    userId = userId
+                    userId = userId,
+                    inventoryLabel = when {
+                        product.householdId != null -> household?.name
+                            ?.takeIf { household.id == product.householdId && it.isNotBlank() }
+                            ?: "Household inventory"
+                        household != null -> "Personal"
+                        else -> null
+                    }
                 )
             }
         }
@@ -92,7 +100,8 @@ class ExpiryNotifier(private val applicationContext: Context) {
     private fun sendExpiryNotification(
         product: Product,
         daysRemaining: Long,
-        userId: String
+        userId: String,
+        inventoryLabel: String?
     ) {
         val preferenceKey =
             "notification_${userId}_${product.id}_${product.expiryDate}_$daysRemaining"
@@ -128,8 +137,8 @@ class ExpiryNotifier(private val applicationContext: Context) {
 
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("FreshTrack Expiry Reminder")
-            .setContentText(message)
+            .setContentTitle(message.removeSuffix("."))
+            .setContentText(inventoryLabel)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)

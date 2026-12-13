@@ -3,13 +3,21 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/shoppingListRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/background_dark">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:orientation="vertical"
     android:background="@color/background_dark"
     android:paddingStart="24dp"
     android:paddingEnd="24dp"
-    android:paddingTop="24dp"
+    android:paddingTop="12dp"
     android:paddingBottom="16dp">
 
     <!-- Back button -->
@@ -21,6 +29,8 @@
         android:textColor="@color/text_secondary"
         android:textSize="16sp"
         android:textStyle="bold"
+        android:minHeight="@dimen/screen_back_touch_size"
+        android:gravity="center_vertical"
         android:paddingTop="8dp"
         android:paddingBottom="8dp"
         android:clickable="true"
@@ -30,7 +40,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
+        android:layout_marginTop="8dp"
         android:text="Shopping List"
         android:textColor="@color/text_primary"
         android:textSize="28sp"
@@ -98,4 +108,10 @@
 
     </ScrollView>
 
+</LinearLayout>
+
+    <include
+        layout="@layout/view_bottom_nav"
+        android:layout_width="match_parent"
+        android:layout_height="88dp" />
 </LinearLayout>

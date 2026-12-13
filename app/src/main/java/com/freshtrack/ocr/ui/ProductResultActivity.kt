@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
@@ -27,7 +28,6 @@ import com.freshtrack.ocr.data.ProductInfo
 import com.freshtrack.ocr.data.ProductLookupResult
 import com.freshtrack.ocr.data.ProductRepository
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class ProductResultActivity : AppCompatActivity() {
 
@@ -84,6 +84,8 @@ class ProductResultActivity : AppCompatActivity() {
     }
 
     private fun showProduct(product: ProductInfo, aiSuggested: Boolean) {
+        findViewById<View>(R.id.allergenCard).visibility = View.VISIBLE
+        findViewById<View>(R.id.messageText).visibility = View.GONE
         findViewById<TextView>(R.id.allergensWarning).visibility = View.GONE
         findViewById<TextView>(R.id.allergenUnknownNote).visibility = View.VISIBLE
         findViewById<View>(R.id.nutritionCard).visibility = View.GONE
@@ -95,8 +97,14 @@ class ProductResultActivity : AppCompatActivity() {
         }
 
         showImage(product.imageUrl)
-        showAllergens(product.allergens)
+        showAllergens(product.allergens, product.traces)
         showDietCheck(product)
+        findViewById<TextView>(R.id.productQuantity).apply {
+            text = product.quantity.orEmpty()
+            val quantityInName = !product.quantity.isNullOrBlank() &&
+                product.name.replace(" ", "").contains(product.quantity.replace(" ", ""), ignoreCase = true)
+            visibility = if (product.quantity.isNullOrBlank() || quantityInName) View.GONE else View.VISIBLE
+        }
 
         findViewById<View>(R.id.ingredientsSection).visibility = View.VISIBLE
         findViewById<TextView>(R.id.ingredientsText).text =
@@ -117,22 +125,10 @@ class ProductResultActivity : AppCompatActivity() {
             dataNote.text = "This information came from an AI web search, not from Open Food Facts. " +
                     "It can be wrong or incomplete, so please check the packaging."
         } else {
-            // Skincare and other non-food products have no nutrition table, so hide that card.
-            val hasNutritionTable =
-                product.productType != "beauty" &&
-                        product.productType != "product"
-
-            if (hasNutritionTable) {
-                val nutritionText = buildNutritionText(product)
-
-                if (product.nutriments != null &&
-                    nutritionText != "Nutrition information not available."
-                ) {
-                    findViewById<TextView>(R.id.nutritionFacts).text = nutritionText
-                    findViewById<View>(R.id.nutritionCard).visibility = View.VISIBLE
-                }
-            }
+            dataNote.setText(R.string.product_result_source_note)
         }
+
+        showNutrition(product)
 
         dataNote.visibility = View.VISIBLE
         setupGuideCard(product, aiSuggested)
@@ -145,12 +141,21 @@ class ProductResultActivity : AppCompatActivity() {
         val progress = findViewById<ProgressBar>(R.id.guideProgress)
         val guideText = findViewById<TextView>(R.id.guideText)
         val note = findViewById<TextView>(R.id.guideNote)
+        val toggle = findViewById<Button>(R.id.guideToggle)
 
         card.visibility = View.VISIBLE
         guideText.visibility = View.GONE
         note.visibility = View.GONE
         button.visibility = View.VISIBLE
         button.isEnabled = true
+        progress.visibility = View.GONE
+        toggle.visibility = View.GONE
+        toggle.setOnClickListener {
+            val hide = guideText.visibility == View.VISIBLE
+            guideText.visibility = if (hide) View.GONE else View.VISIBLE
+            note.visibility = if (hide) View.GONE else View.VISIBLE
+            toggle.setText(if (hide) R.string.product_result_show_guide else R.string.product_result_hide_guide)
+        }
 
         button.setOnClickListener {
             button.isEnabled = false
@@ -178,6 +183,8 @@ class ProductResultActivity : AppCompatActivity() {
                                 "No ingredient list was available, so this only describes this type of product in general. Not medical advice."
                         }
                         note.visibility = View.VISIBLE
+                        toggle.visibility = View.VISIBLE
+                        toggle.setText(R.string.product_result_hide_guide)
                     }
 
                     is GuideResult.Unavailable -> {
@@ -204,18 +211,25 @@ class ProductResultActivity : AppCompatActivity() {
         }
     }
 
-    private fun showAllergens(allergens: List<String>) {
+    private fun showAllergens(allergens: List<String>, traces: List<String>) {
         val warning = findViewById<TextView>(R.id.allergensWarning)
         val unknownNote = findViewById<TextView>(R.id.allergenUnknownNote)
+        fun names(values: List<String>) = values
+            .map { it.removePrefix("en:").replace('-', ' ').trim() }
+            .filter { it.isNotBlank() }.distinct().joinToString(", ")
+        val declared = names(allergens)
+        findViewById<TextView>(R.id.tracesWarning).text = getString(
+            R.string.product_result_traces,
+            names(traces).ifBlank { getString(R.string.product_result_not_available) }
+        )
 
-        if (allergens.isEmpty()) {
+        if (declared.isBlank()) {
             warning.visibility = View.GONE
             unknownNote.visibility = View.VISIBLE
             return
         }
 
-        warning.text = "Declared allergens: " +
-                allergens.joinToString(", ") { it.replace('-', ' ') }
+        warning.text = getString(R.string.product_result_contains, declared)
 
         warning.visibility = View.VISIBLE
         unknownNote.visibility = View.GONE
@@ -274,26 +288,38 @@ class ProductResultActivity : AppCompatActivity() {
         card.visibility = View.VISIBLE
     }
 
-    private fun buildNutritionText(product: ProductInfo): String {
-        val n = product.nutriments ?: return "Nutrition information not available."
-        val lines = listOfNotNull(
-            n.energyKcalPer100g?.let { "Energy: ${fmt(it)} kcal" },
-            n.proteinsPer100g?.let { "Protein: ${fmt(it)} g" },
-            n.carbohydratesPer100g?.let { "Carbs: ${fmt(it)} g" },
-            n.sugarsPer100g?.let { "   of which sugars: ${fmt(it)} g" },
-            n.fatPer100g?.let { "Fat: ${fmt(it)} g" },
-            n.saturatedFatPer100g?.let { "   of which saturated: ${fmt(it)} g" },
-            n.fiberPer100g?.let { "Fiber: ${fmt(it)} g" },
-            n.saltPer100g?.let { "Salt: ${fmt(it)} g" }
-        )
-        if (lines.isEmpty()) return "Nutrition information not available."
-        return "Per 100 g:\n" + lines.joinToString("\n")
+    private fun showNutrition(product: ProductInfo) {
+        val card = findViewById<View>(R.id.nutritionCard)
+        // Nutrition is not applicable to cosmetics and general non-food products.
+        if (product.productType == "beauty" || product.productType == "product") {
+            card.visibility = View.GONE
+            return
+        }
+        card.visibility = View.VISIBLE
+        val rows = ProductNutrition.rows(product.nutriments)
+        val available = rows.any { it.value != null }
+        val container = findViewById<LinearLayout>(R.id.nutritionRows)
+        container.removeAllViews()
+        container.visibility = if (available) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.nutritionBasis).visibility = if (available) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.nutritionUnavailable).visibility = if (available) View.GONE else View.VISIBLE
+        if (!available) return
+        rows.forEach { row ->
+            val view = layoutInflater.inflate(R.layout.item_product_nutrition, container, false)
+            val label = view.findViewById<TextView>(R.id.nutritionLabel)
+            val value = view.findViewById<TextView>(R.id.nutritionValue)
+            label.text = row.label
+            value.text = row.value ?: getString(R.string.product_result_not_available)
+            if (row.detail) {
+                label.setPaddingRelative((12 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+                label.textSize = 13f
+                value.textSize = 13f
+                label.setTextColor(getColor(R.color.text_secondary))
+            }
+            value.setTextColor(getColor(if (row.detail || row.value == null) R.color.text_secondary else R.color.text_primary))
+            container.addView(view)
+        }
     }
-
-    private fun fmt(value: Double): String =
-        if (value % 1.0 == 0.0) value.toInt().toString()
-        else String.format(Locale.US, "%.1f", value)
-
 
     private fun setupSaveCard(product: ProductInfo) {
         val input = findViewById<EditText>(R.id.productNameInput)

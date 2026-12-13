@@ -9,6 +9,8 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -23,6 +25,13 @@ data class HouseholdPerson(
 class HouseholdRepository(context: Context) {
     private val app = context.applicationContext
     private val client get() = SupabaseClientProvider.client
+    private val memberCache = app.getSharedPreferences("freshtrack_household_people", Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun cachedMembers(userId: String, householdId: String): List<HouseholdPerson> = runCatching {
+        memberCache.getString("members_${userId}_$householdId", null)
+            ?.let { json.decodeFromString<List<HouseholdPerson>>(it) }.orEmpty()
+    }.getOrDefault(emptyList())
 
     private suspend fun account(): String {
         client.auth.awaitInitialization()
@@ -53,8 +62,13 @@ class HouseholdRepository(context: Context) {
     }
 
     suspend fun members(): List<HouseholdPerson> {
-        account()
-        return client.postgrest.rpc("ft_household_members").decodeList<HouseholdPerson>()
+        val userId = account()
+        val householdId = requireNotNull(HouseholdSession.activeHouseholdId(app, userId))
+        val people = client.postgrest.rpc("ft_household_members").decodeList<HouseholdPerson>()
+        check(CurrentUserProvider.getUserId() == userId &&
+            HouseholdSession.activeHouseholdId(app, userId) == householdId) { "Your account changed." }
+        memberCache.edit().putString("members_${userId}_$householdId", json.encodeToString(people)).apply()
+        return people
     }
 
     suspend fun manage(action: String, name: String? = null, memberId: String? = null) {

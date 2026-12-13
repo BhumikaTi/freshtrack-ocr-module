@@ -13,13 +13,14 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingStart="24dp"
-        android:paddingTop="28dp"
+        android:paddingTop="@dimen/screen_header_top_spacing"
         android:paddingEnd="24dp"
         android:paddingBottom="32dp">
 
         <!-- BACK -->
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBack"
+            style="@style/Widget.FreshTrack.BackButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="←  Back"
@@ -29,7 +30,7 @@
             android:background="@android:color/transparent"
             android:backgroundTint="@android:color/transparent"
             android:minWidth="0dp"
-            android:minHeight="0dp"
+            android:minHeight="@dimen/screen_back_touch_size"
             android:padding="0dp"
             app:cornerRadius="0dp"
             app:elevation="0dp"

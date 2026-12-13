@@ -1,16 +1,20 @@
 package com.freshtrack.ocr.ui
 
 import android.Manifest
-import android.app.TimePickerDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -22,9 +26,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.AppTheme
 import com.freshtrack.ocr.BuildConfig
@@ -36,6 +37,7 @@ import com.freshtrack.ocr.auth.HouseholdSession
 import com.freshtrack.ocr.auth.SupabaseAuthRepository
 import com.freshtrack.ocr.auth.SupabaseClientProvider
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -47,6 +49,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import java.util.Locale
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 class ProfileActivity : AppCompatActivity() {
     private var accountId: String? = null
@@ -61,9 +65,7 @@ class ProfileActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_profile)
-        setupInsets()
         setupNavigation()
         findViewById<TextView>(R.id.tvThemeValue).setText(
             if (AppTheme.isDarkSelected(this)) R.string.settings_dark else R.string.settings_light
@@ -99,22 +101,6 @@ class ProfileActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadProfile()
-    }
-
-    private fun setupInsets() {
-        val root = findViewById<View>(R.id.profileRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
-        WindowCompat.getInsetsController(window, root).apply {
-            isAppearanceLightStatusBars = !AppTheme.isDark(this@ProfileActivity)
-            isAppearanceLightNavigationBars = !AppTheme.isDark(this@ProfileActivity)
-        }
     }
 
     private fun setupNavigation() {
@@ -257,7 +243,10 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.tvReminderCount).text = if (count == 0) {
             getString(R.string.settings_reminders_off)
         } else getString(R.string.settings_active, count)
-        val time = String.format(Locale.ROOT, "%02d:%02d", ReminderSettings.hour(this, userId), ReminderSettings.minute(this, userId))
+        val time = LocalTime.of(
+            ReminderSettings.hour(this, userId),
+            ReminderSettings.minute(this, userId)
+        ).format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
         findViewById<TextView>(R.id.tvReminderTime).text = getString(R.string.settings_time_value, time)
     }
 
@@ -388,19 +377,68 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun chooseReminderTime() {
         val userId = accountId ?: return
-        TimePickerDialog(
-            this,
-            { _, hour, minute ->
-                ReminderSettings.saveTime(this, userId, hour, minute)
-                refreshReminders()
-            },
-            ReminderSettings.hour(this, userId),
-            ReminderSettings.minute(this, userId),
-            true
-        ).apply {
-            setTitle(R.string.settings_notify_at)
-            setMessage(getString(R.string.settings_reminder_timing))
-        }.show()
+        val content = layoutInflater.inflate(R.layout.dialog_reminder_time, null)
+        val hourInput = content.findViewById<EditText>(R.id.inputReminderHour)
+        val minuteInput = content.findViewById<EditText>(R.id.inputReminderMinute)
+        val period = content.findViewById<MaterialButtonToggleGroup>(R.id.reminderPeriod)
+        val error = content.findViewById<TextView>(R.id.tvReminderTimeError)
+        val savedHour = ReminderSettings.hour(this, userId)
+        hourInput.setText((savedHour % 12).let { if (it == 0) 12 else it }.toString())
+        minuteInput.setText(String.format(Locale.ROOT, "%02d", ReminderSettings.minute(this, userId)))
+        period.check(if (savedHour < 12) R.id.btnReminderAm else R.id.btnReminderPm)
+        val checkedStates = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        listOf(R.id.btnReminderAm, R.id.btnReminderPm).forEach { id ->
+            content.findViewById<MaterialButton>(id).apply {
+                backgroundTintList = ColorStateList(
+                    checkedStates, intArrayOf(getColor(R.color.green_primary), Color.TRANSPARENT)
+                )
+                setTextColor(ColorStateList(
+                    checkedStates, intArrayOf(getColor(R.color.on_primary), getColor(R.color.green_primary))
+                ))
+            }
+        }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setBackground(ColorDrawable(Color.TRANSPARENT))
+            .setBackgroundInsetStart(0)
+            .setBackgroundInsetEnd(0)
+            .setBackgroundInsetTop(0)
+            .setBackgroundInsetBottom(0)
+            .setView(content)
+            .create()
+        fun saveTime() {
+            val hour = hourInput.text.toString().toIntOrNull()
+            val minute = minuteInput.text.toString().toIntOrNull()
+            if (hour == null || hour !in 1..12 || minute == null || minute !in 0..59) {
+                error.setText(R.string.settings_time_invalid)
+                error.visibility = View.VISIBLE
+                (if (hour == null || hour !in 1..12) hourInput else minuteInput).requestFocus()
+                return
+            }
+            val hourOfDay = hour % 12 + if (period.checkedButtonId == R.id.btnReminderPm) 12 else 0
+            ReminderSettings.saveTime(this, userId, hourOfDay, minute)
+            refreshReminders()
+            dialog.dismiss()
+        }
+        content.findViewById<View>(R.id.btnReminderCancel).setOnClickListener { dialog.dismiss() }
+        content.findViewById<View>(R.id.btnReminderSave).setOnClickListener { saveTime() }
+        minuteInput.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_DONE) {
+                saveTime()
+                true
+            } else false
+        }
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(
+                minOf(dp(268), resources.displayMetrics.widthPixels - dp(32)),
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
     }
 
     private fun checkNotificationPermission() {

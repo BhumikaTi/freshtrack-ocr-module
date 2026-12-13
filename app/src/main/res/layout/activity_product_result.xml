@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/background_dark">
-
-    <!-- Header -->
+    android:background="@color/background_dark" >
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,27 +13,24 @@
         android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="20dp"
-        android:paddingTop="12dp"
+        android:paddingTop="@dimen/screen_header_top_spacing"
         android:paddingBottom="12dp"
         android:background="@color/card_dark"
-        android:elevation="2dp">
-
+        android:elevation="2dp" >
         <ImageButton
             android:id="@+id/backButton"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="@dimen/screen_back_touch_size"
+            android:layout_height="@dimen/screen_back_touch_size"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="Go back"
             android:src="@drawable/ic_arrow_back"
             app:tint="@color/green_primary" />
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:layout_marginStart="8dp">
-
+            android:layout_marginStart="8dp" >
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -42,7 +38,6 @@
                 android:textColor="@color/text_primary"
                 android:textSize="20sp"
                 android:textStyle="bold" />
-
             <TextView
                 android:id="@+id/barcodeLabel"
                 android:layout_width="wrap_content"
@@ -52,22 +47,18 @@
                 android:layout_marginTop="2dp" />
         </LinearLayout>
     </LinearLayout>
-
-    <!-- Scrollable content -->
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:fillViewport="false"
-        android:clipToPadding="false">
-
+        android:clipToPadding="false" >
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:padding="16dp"
-            android:paddingBottom="28dp">
-
+            android:paddingBottom="28dp" >
             <ProgressBar
                 android:id="@+id/progressBar"
                 android:layout_width="40dp"
@@ -76,42 +67,60 @@
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="16dp"
                 android:indeterminateTint="@color/green_primary" />
-
-            <!-- Product overview -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="18dp"
-                android:background="@color/card_dark"
-                android:elevation="2dp">
-
-                <ImageView
-                    android:id="@+id/productImage"
-                    android:layout_width="match_parent"
-                    android:layout_height="190dp"
-                    android:layout_marginBottom="16dp"
-                    android:contentDescription="Product image"
-                    android:scaleType="fitCenter"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/productName"
+                android:padding="4dp"
+                android:background="@android:color/transparent"
+                android:elevation="0dp"
+                android:id="@+id/productOverview" >
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/text_primary"
-                    android:textSize="25sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/productBrand"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="16sp"
-                    android:visibility="gone" />
-
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical" >
+                    <ImageView
+                        android:id="@+id/productImage"
+                        android:layout_width="84dp"
+                        android:layout_height="96dp"
+                        android:contentDescription="Product image"
+                        android:scaleType="fitCenter"
+                        android:visibility="gone"
+                        android:layout_marginEnd="14dp" />
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:gravity="center_vertical"
+                        android:minHeight="84dp" >
+                        <TextView
+                            android:id="@+id/productBrand"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="0dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:visibility="gone"
+                            android:layout_marginBottom="4dp" />
+                        <TextView
+                            android:id="@+id/productName"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+                        <TextView
+                            android:id="@+id/productQuantity"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="5dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+                </LinearLayout>
                 <TextView
                     android:id="@+id/messageText"
                     android:layout_width="match_parent"
@@ -124,111 +133,6 @@
                     android:lineSpacingExtra="3dp"
                     android:visibility="gone" />
             </LinearLayout>
-
-            <!-- Ingredients -->
-            <LinearLayout
-                android:id="@+id/ingredientsSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:orientation="vertical"
-                android:padding="18dp"
-                android:background="@color/card_dark"
-                android:elevation="2dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Ingredients"
-                    android:textColor="@color/green_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="Product ingredient list"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/ingredientsText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:lineSpacingExtra="5dp" />
-            </LinearLayout>
-
-            <!-- AI product guide (only runs when the user taps the button) -->
-            <LinearLayout
-                android:id="@+id/guideCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:orientation="vertical"
-                android:padding="18dp"
-                android:background="@color/card_dark"
-                android:elevation="2dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Product guide"
-                    android:textColor="@color/green_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/guideHint"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="A simple AI explanation of what this product does and who should be careful. Sends the product name and ingredients (no photo) to Google Gemini."
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp" />
-
-                <Button
-                    android:id="@+id/guideButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="Generate guide" />
-
-                <ProgressBar
-                    android:id="@+id/guideProgress"
-                    style="?android:attr/progressBarStyleSmall"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="10dp"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/guideText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:lineSpacingExtra="5dp"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/guideNote"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:textColor="@color/warning_amber"
-                    android:textSize="12sp"
-                    android:visibility="gone" />
-            </LinearLayout>
-
-            <!-- Allergen information -->
             <LinearLayout
                 android:id="@+id/allergenCard"
                 android:layout_width="match_parent"
@@ -236,37 +140,42 @@
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
                 android:padding="16dp"
-                android:background="@color/error_background">
-
+                android:background="@drawable/bg_product_result_allergens"
+                android:visibility="gone" >
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Allergen information"
-                    android:textColor="@color/error_bright"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
+                    android:textColor="@color/home_expired_text"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
                 <TextView
                     android:id="@+id/allergensWarning"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textColor="@color/error_bright"
-                    android:textSize="15sp"
+                    android:textColor="@color/home_expired_text"
+                    android:textSize="16sp"
                     android:lineSpacingExtra="4dp"
                     android:visibility="gone" />
-
+                <TextView
+                    android:id="@+id/tracesWarning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/home_expired_text"
+                    android:textSize="13sp" />
                 <TextView
                     android:id="@+id/allergenUnknownNote"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="No allergen data is available. This does not mean the product is allergen-free."
-                    android:textColor="@color/error_bright"
-                    android:textSize="13sp"
+                    android:text="@string/product_result_allergens_unknown"
+                    android:textColor="@color/home_expired_text"
+                    android:textSize="12sp"
                     android:lineSpacingExtra="3dp" />
             </LinearLayout>
-
             <LinearLayout
                 android:id="@+id/dietCard"
                 android:layout_width="match_parent"
@@ -275,79 +184,109 @@
                 android:orientation="vertical"
                 android:padding="16dp"
                 android:visibility="gone"
-                android:background="@color/surface_dark">
-
+                android:background="@drawable/bg_product_result_diet" >
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/diet_card_title"
                     android:textColor="@color/text_primary"
-                    android:textSize="18sp"
-                    android:textStyle="bold" />
-
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
                 <TextView
                     android:id="@+id/dietWarnings"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:lineSpacingExtra="4dp"
+                    android:lineSpacingExtra="3dp"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="13sp" />
             </LinearLayout>
-
-            <!-- Nutrition -->
+            <LinearLayout
+                android:id="@+id/ingredientsSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:padding="18dp"
+                android:background="@drawable/bg_product_result_card"
+                android:elevation="0dp"
+                android:visibility="gone" >
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Ingredients"
+                    android:textColor="@color/green_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
+                <TextView
+                    android:id="@+id/ingredientsText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:lineSpacingExtra="3dp" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/nutritionCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:orientation="vertical"
-                android:padding="18dp"
-                android:background="@color/card_dark"
-                android:elevation="2dp"
-                android:visibility="gone">
-
+                android:padding="20dp"
+                android:background="@drawable/bg_product_result_card"
+                android:visibility="gone" >
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Nutrition facts"
                     android:textColor="@color/green_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
-
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
                 <TextView
+                    android:id="@+id/nutritionBasis"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Values per 100 g, where available"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/product_result_basis"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
-
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:background="@color/border_light" />
+                <LinearLayout
+                    android:id="@+id/nutritionRows"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:orientation="vertical" />
                 <TextView
-                    android:id="@+id/nutritionFacts"
+                    android:id="@+id/nutritionUnavailable"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="15sp"
-                    android:lineSpacingExtra="7dp" />
+                    android:text="@string/product_result_not_available"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
             </LinearLayout>
-
-            <!-- Source and verification note -->
             <TextView
                 android:id="@+id/dataNote"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:padding="14dp"
-                android:background="@color/purchased_background"
+                android:padding="4dp"
+                android:background="@android:color/transparent"
                 android:text="Product information can be incomplete. Check the packaging for the most accurate ingredients and allergen details."
-                android:textColor="@color/green_primary"
-                android:textSize="13sp"
-                android:lineSpacingExtra="4dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:lineSpacingExtra="2dp"
                 android:visibility="gone" />
-
-            <!-- Save product -->
             <LinearLayout
                 android:id="@+id/addCard"
                 android:layout_width="match_parent"
@@ -355,18 +294,17 @@
                 android:layout_marginTop="16dp"
                 android:orientation="vertical"
                 android:padding="18dp"
-                android:background="@color/card_dark"
-                android:elevation="2dp"
-                android:visibility="gone">
-
+                android:background="@drawable/bg_product_result_card"
+                android:elevation="0dp"
+                android:visibility="gone" >
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="Save to My Products"
                     android:textColor="@color/text_primary"
-                    android:textSize="19sp"
-                    android:textStyle="bold" />
-
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -374,32 +312,125 @@
                     android:text="Add an expiry date to start tracking this product."
                     android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
-
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Product name"
+                    android:labelFor="@id/productNameInput"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
                 <EditText
                     android:id="@+id/productNameInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="6dp"
                     android:hint="Product name"
                     android:inputType="textCapWords"
                     android:maxLines="2"
                     android:padding="12dp"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_secondary"
-                    android:backgroundTint="@color/green_primary" />
-
-                <Button
+                    android:background="@drawable/bg_product_result_input"
+                    android:minHeight="48dp"
+                    android:textSize="14sp" />
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/addButton"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:backgroundTint="@color/green_primary"
                     android:text="Continue to expiry date"
                     android:textAllCaps="false"
                     android:textColor="@color/on_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp"
+                    android:minHeight="48dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    app:cornerRadius="10dp" />
             </LinearLayout>
-
+            <LinearLayout
+                android:id="@+id/guideCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical"
+                android:padding="18dp"
+                android:background="@drawable/bg_product_result_card"
+                android:elevation="0dp"
+                android:visibility="gone" >
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Product guide"
+                    android:textColor="@color/green_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:accessibilityHeading="true" />
+                <TextView
+                    android:id="@+id/guideHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="@string/product_result_guide_hint"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideButton"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Generate guide"
+                    android:minHeight="48dp"
+                    android:textAllCaps="false"
+                    android:textSize="14sp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    app:cornerRadius="10dp"
+                    app:backgroundTint="@android:color/transparent"
+                    android:elevation="0dp"
+                    android:stateListAnimator="@null"
+                    android:textColor="@color/green_primary"
+                    app:strokeColor="@color/green_primary"
+                    app:strokeWidth="1dp" />
+                <ProgressBar
+                    android:id="@+id/guideProgress"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="10dp"
+                    android:visibility="gone" />
+                <TextView
+                    android:id="@+id/guideText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:lineSpacingExtra="4dp"
+                    android:visibility="gone" />
+                <TextView
+                    android:id="@+id/guideNote"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="@color/warning_amber"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/guideToggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:text="@string/product_result_hide_guide"
+                    android:textAllCaps="false"
+                    android:textSize="13sp"
+                    android:textColor="@color/green_primary"
+                    android:visibility="gone"
+                    style="@style/Widget.MaterialComponents.Button.TextButton" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

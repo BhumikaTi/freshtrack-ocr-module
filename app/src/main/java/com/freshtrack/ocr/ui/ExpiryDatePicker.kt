@@ -15,6 +15,7 @@ import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -340,12 +341,17 @@ object ExpiryDatePicker {
             }
         }
 
-        dialog.setContentView(root)
+        // A small display or the keyboard can leave less height than the calendar needs.
+        val scroll = ScrollView(context).apply { addView(root) }
+        dialog.setContentView(scroll)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 
         dialog.show()
-        dialog.window?.setLayout(dp(300), WindowManager.LayoutParams.WRAP_CONTENT)
+        dialog.window?.setLayout(
+            minOf(dp(300), context.resources.displayMetrics.widthPixels - dp(32)),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
 
         // Open the keyboard straight away, since typing is the default.
         typeInput.post {

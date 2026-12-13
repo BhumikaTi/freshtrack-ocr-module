@@ -58,6 +58,7 @@ class ShoppingListActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_shopping_list)
+        BottomNavigation.setup(this, R.id.navList)
 
         itemsContainer = findViewById(R.id.layoutShoppingItems)
         emptyMessage = findViewById(R.id.tvShoppingEmpty)

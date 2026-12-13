@@ -53,6 +53,7 @@ class ProductListActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.activity_product_list)
+        BottomNavigation.setup(this, R.id.navProducts)
 
         productListContainer = findViewById(R.id.productListContainer)
         etSearchProducts = findViewById(R.id.etSearchProducts)

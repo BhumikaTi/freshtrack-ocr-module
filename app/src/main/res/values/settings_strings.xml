@@ -7,6 +7,14 @@
     <string name="settings_notify_at">Receive notification at</string>
     <string name="settings_active">%1$d active ›</string>
     <string name="settings_time_value">%1$s ›</string>
+    <string name="settings_time_title">Set reminder time</string>
+    <string name="settings_time_hint">Choose a time for expiry reminders.</string>
+    <string name="settings_time_hour">Hour</string>
+    <string name="settings_time_minute">Minute</string>
+    <string name="settings_time_am">AM</string>
+    <string name="settings_time_pm">PM</string>
+    <string name="settings_time_save">Save time</string>
+    <string name="settings_time_invalid">Enter an hour from 1–12 and a minute from 00–59.</string>
     <string name="settings_reminders_off">Off ›</string>
     <string name="settings_household">HOUSEHOLD</string>
     <string name="settings_our_home">Our Home</string>

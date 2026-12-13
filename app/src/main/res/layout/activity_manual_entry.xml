@@ -19,6 +19,9 @@
 
         android:padding="24dp">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@id/btnScreenBack"
+            style="@style/Widget.FreshTrack.BackButton" />
 
         <!-- ===================================================== -->
         <!-- TITLE -->
@@ -28,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
 
-            android:layout_marginTop="40dp"
+            android:layout_marginTop="16dp"
             android:layout_marginBottom="8dp"
 
             android:text="Add Product"

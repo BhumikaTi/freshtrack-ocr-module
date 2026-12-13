@@ -10,9 +10,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.R
 import com.freshtrack.ocr.auth.ActiveHousehold
@@ -38,19 +35,14 @@ class HouseholdActivity : AppCompatActivity() {
     private var members = emptyList<HouseholdPerson>()
     private var message: String? = null
     private var busy = false
+    private var householdLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_household)
         content = findViewById(R.id.householdContent)
-        val root = findViewById<View>(R.id.householdRoot)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
+        restoreCachedHousehold()
+        render()
     }
 
     override fun onResume() {
@@ -60,9 +52,15 @@ class HouseholdActivity : AppCompatActivity() {
 
     private fun refresh() = perform {
         SupabaseClientProvider.client.auth.awaitInitialization()
-        val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id ?: return@perform
-        home = HouseholdSession.cached(this, userId)
+        val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id
+        if (userId == null) {
+            home = null
+            members = emptyList()
+            householdLoaded = true
+            return@perform
+        }
         home = repository.refresh()
+        householdLoaded = true
         members = if (home == null) emptyList() else repository.members()
         SyncManager.syncAll(applicationContext, userId).getOrThrow()
     }
@@ -79,9 +77,11 @@ class HouseholdActivity : AppCompatActivity() {
                 throw e
             } catch (e: Exception) {
                 message = readableError(e)
-                val userId = CurrentUserProvider.getUserId()
-                home = userId?.let { HouseholdSession.cached(this@HouseholdActivity, it) }
-                members = home?.let { household ->
+                val previousHomeId = home?.id
+                val previousMembers = members
+                restoreCachedHousehold()
+                if (home != null && home?.id == previousHomeId && members.isEmpty()) members = previousMembers
+                if (members.isEmpty()) members = home?.let { household ->
                     ProductDatabase.getDatabase(this@HouseholdActivity).householdDao()
                         .getMembersForHousehold(household.id).map {
                             HouseholdPerson(it.userId, "Member ${it.userId.take(6)}", it.role, "")
@@ -94,6 +94,12 @@ class HouseholdActivity : AppCompatActivity() {
         }
     }
 
+    private fun restoreCachedHousehold() {
+        val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id
+        home = userId?.let { HouseholdSession.cached(this, it) }
+        members = home?.let { repository.cachedMembers(requireNotNull(userId), it.id) }.orEmpty()
+    }
+
     private fun render() {
         content.removeAllViews()
         val navigation = LinearLayout(this).apply {
@@ -104,8 +110,8 @@ class HouseholdActivity : AppCompatActivity() {
         label(navigation, "‹ Back", 14).apply {
             setTextColor(getColor(R.color.green_primary))
             gravity = android.view.Gravity.CENTER_VERTICAL
-            minHeight = dp(44)
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            minHeight = dp(48)
+            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
             isClickable = true; isFocusable = true
             setOnClickListener { finish() }
         }
@@ -119,10 +125,16 @@ class HouseholdActivity : AppCompatActivity() {
         }
         val userId = SupabaseClientProvider.client.auth.currentUserOrNull()?.id
         val household = home
+        // A household that has not loaded yet is different from a confirmed empty account.
+        // Never offer Create/Join while the first lookup is pending or has failed.
+        if (household == null && !householdLoaded) {
+            label(content, "Our Home", 27, true, 18)
+            message?.let { label(content, it, 13, top = 12) }
+            return
+        }
         if (household == null || userId == null) {
             label(content, "Our Home", 27, true, 18)
             label(content, "Share everyday essentials. Personal items stay in your own inventory.", 14, top = 8)
-            if (busy) label(content, "Updating household…", 12, top = 12)
             message?.let { label(content, it, 13, top = 12) }
             if (userId == null) {
                 if (!busy) button(content, "Log in or sign up") {
@@ -146,8 +158,10 @@ class HouseholdActivity : AppCompatActivity() {
         }
 
         label(content, household.name, 26, true, 18)
-        label(content, "${members.size} member${if (members.size == 1) "" else "s"} · ${if (household.isOwner) "You are the owner" else "Shared inventory"}", 13, top = 4)
-        if (busy) label(content, "Updating household…", 12, top = 6)
+        val role = if (household.isOwner) "You are the owner" else "Shared inventory"
+        val memberSummary = if (members.isEmpty()) role
+            else "${members.size} member${if (members.size == 1) "" else "s"} · $role"
+        label(content, memberSummary, 13, top = 4)
         message?.let { label(content, it, 13, top = 8) }
         button(content, "Open household inventory", primary = true) {
             InventorySession.select(this, household.id)
@@ -295,6 +309,7 @@ class HouseholdActivity : AppCompatActivity() {
 
     private suspend fun loadAfterChange() {
         home = repository.refresh()
+        householdLoaded = true
         members = if (home == null) emptyList() else repository.members()
         val userId = requireNotNull(CurrentUserProvider.getUserId())
         SyncManager.syncAll(applicationContext, userId).getOrThrow()

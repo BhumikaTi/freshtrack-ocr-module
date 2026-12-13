@@ -10,8 +10,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp"
+        android:paddingStart="28dp"
+        android:paddingEnd="28dp"
+        android:paddingTop="@dimen/screen_header_top_spacing"
+        android:paddingBottom="28dp"
         android:gravity="center_horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@id/btnScreenBack"
+            style="@style/Widget.FreshTrack.BackButton"
+            android:layout_gravity="start"
+            android:layout_marginBottom="8dp" />
 
         <TextView
             android:layout_width="wrap_content"

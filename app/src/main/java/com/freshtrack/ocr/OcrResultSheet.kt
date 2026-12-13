@@ -50,11 +50,12 @@ object OcrResultSheet {
             "We couldn't detect an expiry date.\n\n$extractedText"
         }
 
+        fun dp(value: Int) = (value * activity.resources.displayMetrics.density).toInt()
         contentView.textSize = 16f
-        contentView.setPadding(0, 24, 0, 32)
+        contentView.setPadding(0, dp(12), 0, dp(16))
         contentView.setTextIsSelectable(true)
 
-        view.setPadding(48, 48, 48, 48)
+        view.setPadding(dp(24), dp(24), dp(24), dp(24))
 
         view.setOnClickListener {
 

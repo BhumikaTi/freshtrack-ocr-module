@@ -10,12 +10,15 @@ class FreshTrackApplication : Application() {
         AppTheme.applySavedTheme(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                ScreenInsets.prepare(activity)
                 AppTheme.applySystemBars(activity)
             }
             override fun onActivityResumed(activity: Activity) {
                 AppTheme.applySystemBars(activity)
             }
-            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityStarted(activity: Activity) {
+                ScreenInsets.apply(activity)
+            }
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivityStopped(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit

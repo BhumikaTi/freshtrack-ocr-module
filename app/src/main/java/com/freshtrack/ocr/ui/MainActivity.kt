@@ -13,13 +13,11 @@ import android.widget.TextView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.freshtrack.ocr.AppTheme
 import com.freshtrack.ocr.HomeExpiryFilter
@@ -81,9 +79,7 @@ class MainActivity : AppCompatActivity() {
             LocaleListCompat.forLanguageTags("en")
         )
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
-        setupSystemBarInsets()
 
         useFirstContainer = findViewById(R.id.layoutUseFirst)
         useFirstEmpty = findViewById(R.id.tvUseFirstEmpty)
@@ -125,34 +121,6 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString(SAVED_EXPIRY_FILTER, selectedFilter.name)
         super.onSaveInstanceState(outState)
-    }
-
-    private fun setupSystemBarInsets() {
-        val root = findViewById<View>(R.id.homeRoot)
-        val initialLeft = root.paddingLeft
-        val initialTop = root.paddingTop
-        val initialRight = root.paddingRight
-        val initialBottom = root.paddingBottom
-
-        // Keep the fixed nav and scrolling content clear of buttons, gestures and cutouts.
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safeArea = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            view.setPadding(
-                initialLeft + safeArea.left,
-                initialTop + safeArea.top,
-                initialRight + safeArea.right,
-                initialBottom + safeArea.bottom
-            )
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
-
-        WindowCompat.getInsetsController(window, root).apply {
-            isAppearanceLightStatusBars = !AppTheme.isDark(this@MainActivity)
-            isAppearanceLightNavigationBars = !AppTheme.isDark(this@MainActivity)
-        }
     }
 
     // ---------- BOTTOM NAV ----------
