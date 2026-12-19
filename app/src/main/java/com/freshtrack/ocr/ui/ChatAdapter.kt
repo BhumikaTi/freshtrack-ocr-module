@@ -10,8 +10,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.content.res.ColorStateList
+import com.google.android.material.button.MaterialButton
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -20,12 +23,14 @@ import com.freshtrack.ocr.data.ChatMessage
 import com.freshtrack.ocr.data.ChatRole
 
 class ChatAdapter(
-    private val onMenuClick: () -> Unit = {}
+    private val onMenuClick: () -> Unit = {},
+    private val onChoiceClick: (Long, Int) -> Unit = { _, _ -> }
 ) : ListAdapter<ChatMessage, ChatAdapter.Holder>(Diff) {
     class Holder(view: View) : RecyclerView.ViewHolder(view) {
         val bubble: TextView = view.findViewById(R.id.tvBubble)
         val column: View = view.findViewById(R.id.bubbleColumn)
         val menu: TextView = view.findViewById(R.id.tvMenu)
+        val choices: LinearLayout = view.findViewById(R.id.choiceColumn)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
@@ -87,6 +92,29 @@ class ChatAdapter(
                 setStroke(dp(context, 1), context.getColor(R.color.border_light))
             }
             holder.menu.setOnClickListener { onMenuClick() }
+        }
+
+        holder.choices.removeAllViews()
+        holder.choices.visibility = if (message.choices.isEmpty()) View.GONE else View.VISIBLE
+        message.choices.forEachIndexed { index, label ->
+            val button = MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle
+            ).apply {
+                text = label
+                isAllCaps = false
+                textSize = 14f
+                setTextColor(context.getColor(R.color.green_primary))
+                strokeColor = ColorStateList.valueOf(context.getColor(R.color.border_light))
+                cornerRadius = dp(context, 18)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(context, 6) }
+                setOnClickListener { onChoiceClick(message.id, index) }
+            }
+            holder.choices.addView(button)
         }
 
         bubble.setOnLongClickListener {

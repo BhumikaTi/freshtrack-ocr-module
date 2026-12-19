@@ -55,13 +55,17 @@ class ChatRepository(
         LocalContext(products = products, month = month, shoppingItems = shopping)
     }
 
-    suspend fun execute(action: LocalAction): String = withContext(Dispatchers.IO) {
+    suspend fun execute(action: LocalAction, chosen: com.freshtrack.ocr.InventoryScope? = null): String = withContext(Dispatchers.IO) {
         val userId = CurrentUserProvider.getUserId()
             ?: return@withContext "Please log in or continue as a guest first."
 
         try {
-            inventory.requireAccess()
+            val access = chosen?.let { InventoryRepository(appContext, it) } ?: inventory
+            val target = access.scope
+            access.requireAccess()
             val now = System.currentTimeMillis()
+            val where = if (target.householdId == null) "your personal inventory"
+            else "${com.freshtrack.ocr.auth.HouseholdSession.cached(appContext, userId)?.name?.ifBlank { null } ?: "your household"} (shared)"
             val message = when (action) {
                 is LocalAction.AddToShopping -> {
                     shoppingDao.insertItem(
@@ -69,11 +73,11 @@ class ChatRepository(
                             itemName = action.name,
                             quantity = action.quantity.toDouble(),
                             userId = userId,
-                            householdId = inventory.scope.householdId,
+                            householdId = target.householdId,
                             updatedAt = now
                         )
                     )
-                    "Added \"${action.name}\" to your shopping list."
+                    "Added \"${action.name}\" to the shopping list in $where."
                 }
 
                 is LocalAction.AddProduct -> {
@@ -85,17 +89,34 @@ class ChatRepository(
                             category = action.category,
                             location = action.location,
                             userId = userId,
-                            householdId = inventory.scope.householdId,
+                            householdId = target.householdId,
                             quantity = action.quantity.toDouble(),
                             updatedAt = now
                         )
                     )
-                    "Added \"${action.name}\" to your products, expiring ${action.expiryDate}."
+                    "Added \"${action.name}\" to $where, expiring ${action.expiryDate}."
+                }
+
+                is LocalAction.UpdateProduct -> {
+                    val product = productDao.getProductBySyncId(action.productSyncId)
+                    if (product == null || product.deletedAt != null || !target.contains(product.userId, product.householdId)) {
+                        return@withContext "I couldn't find that product any more."
+                    }
+                    val changed = when (action.field) {
+                        "quantity" -> product.copy(quantity = action.number, quantityUnit = action.unit)
+                        "location" -> product.copy(location = action.value)
+                        "expiry" -> product.copy(expiryDate = action.value)
+                        "category" -> product.copy(category = action.value)
+                        "name" -> product.copy(productName = action.value)
+                        else -> return@withContext "I can't change that."
+                    }
+                    productDao.updateProduct(changed.copy(updatedAt = now))
+                    "Updated \"${changed.productName.trim()}\"."
                 }
 
                 is LocalAction.MarkUsed -> {
                     val product = productDao.getProductBySyncId(action.productSyncId)
-                    if (product == null || product.deletedAt != null || !inventory.scope.contains(product.userId, product.householdId)) {
+                    if (product == null || product.deletedAt != null || !target.contains(product.userId, product.householdId)) {
                         return@withContext "I couldn't find that product any more."
                     }
                     val result = StockRules.consume(product.quantity, com.freshtrack.ocr.QuantityUnits.step(product.quantityUnit))

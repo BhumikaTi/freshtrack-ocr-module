@@ -22,7 +22,10 @@ import kotlinx.coroutines.launch
 
 class ChatActivity : AppCompatActivity() {
     private val viewModel: ChatViewModel by viewModels()
-    private val adapter = ChatAdapter(onMenuClick = { showMenu() })
+    private val adapter = ChatAdapter(
+        onMenuClick = { showMenu() },
+        onChoiceClick = { id, index -> viewModel.pickChoice(id, index) }
+    )
 
     private lateinit var rvMessages: RecyclerView
     private lateinit var etMessage: EditText
@@ -66,14 +69,7 @@ class ChatActivity : AppCompatActivity() {
 
     private fun showMenu() {
         if (viewModel.sending.value) return
-        val entries = viewModel.menuEntries
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle("What would you like to do?")
-            .setItems(entries.map { it.label }.toTypedArray()) { _, which ->
-                viewModel.pickMenu(entries[which])
-            }
-            .setNegativeButton("Close", null)
-            .show()
+        viewModel.openGuide()
     }
 
     private fun sendCurrentText() {

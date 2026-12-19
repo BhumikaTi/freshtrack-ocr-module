@@ -30,5 +30,7 @@ data class ChatMessage(
     val isLoading: Boolean = false,
     val isError: Boolean = false,
 
-    val showMenu: Boolean = false
+    val showMenu: Boolean = false,
+
+    val choices: List<String> = emptyList()
 )

@@ -12,6 +12,15 @@ sealed class LocalAction {
     data class AddToShopping(val name: String, val quantity: Int = 1) : LocalAction()
     data class MarkUsed(val productSyncId: String, val productName: String) : LocalAction()
 
+    data class UpdateProduct(
+        val productSyncId: String,
+        val productName: String,
+        val field: String,
+        val value: String,
+        val number: Double = 0.0,
+        val unit: String = "unit"
+    ) : LocalAction()
+
     data class AddProduct(
         val name: String,
         val quantity: Int,
@@ -263,7 +272,17 @@ object LocalAssistant {
         ask = LocalAsk.Destination(name, quantity, null)
     )
 
-    fun fromIntent(intent: ChatIntent, ctx: LocalContext): LocalAnswer = when (intent.kind) {
+    fun fromIntent(intent: ChatIntent, ctx: LocalContext): LocalAnswer = when {
+        intent.badDate && intent.kind != ChatIntent.Kind.SHOPPING -> LocalAnswer(
+            text = "That expiry date is too far away to be right. When does \"${intent.name}\" really expire? " +
+                    "For example 27 Dec 2026, \"tomorrow\" or \"in 5 days\".",
+            precise = true,
+            ask = LocalAsk.Expiry(intent.name, intent.quantity)
+        )
+        else -> fromKind(intent, ctx)
+    }
+
+    private fun fromKind(intent: ChatIntent, ctx: LocalContext): LocalAnswer = when (intent.kind) {
         ChatIntent.Kind.PRODUCT -> productFlow(intent.name, intent.quantity, intent.expiry, ctx)
         ChatIntent.Kind.SHOPPING -> shoppingConfirm(intent.name, intent.quantity)
         ChatIntent.Kind.ITEM ->
@@ -361,6 +380,16 @@ object LocalAssistant {
         Regex("""^(.+?)\s+(?:kha liya|pi liya)$""")
     )
 
+    fun markUsedAnswer(product: Product): LocalAnswer {
+        val left = product.quantity - 1.0
+        val after = if (left <= 0.0) "It will be used up." else "${formatQuantity(left)} will be left."
+        return LocalAnswer(
+            text = "Mark one \"${product.productName.oneLine()}\" as used? $after Reply yes or no.",
+            action = LocalAction.MarkUsed(product.syncId, product.productName),
+            precise = true
+        )
+    }
+
     private fun markUsed(q: String, ctx: LocalContext): LocalAnswer? {
         for ((patterns, explicit) in listOf(USED_EXPLICIT to true, USED_CASUAL to false)) {
             for (pattern in patterns) {
@@ -374,14 +403,7 @@ object LocalAssistant {
                     } else null
                 }
 
-                val product = found.first()
-                val left = product.quantity - 1.0
-                val after = if (left <= 0.0) "It will be used up." else "${formatQuantity(left)} will be left."
-                return LocalAnswer(
-                    text = "Mark one \"${product.productName.oneLine()}\" as used? $after Reply yes or no.",
-                    action = LocalAction.MarkUsed(product.syncId, product.productName),
-                    precise = true
-                )
+                return markUsedAnswer(found.first())
             }
         }
         return null

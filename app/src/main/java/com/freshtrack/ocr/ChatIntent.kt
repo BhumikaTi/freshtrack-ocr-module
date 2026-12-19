@@ -6,7 +6,8 @@ data class ChatIntent(
     val kind: Kind,
     val name: String,
     val quantity: Int,
-    val expiry: LocalDate?
+    val expiry: LocalDate?,
+    val badDate: Boolean = false
 ) {
     enum class Kind { PRODUCT, SHOPPING, ITEM }
 }
@@ -72,7 +73,7 @@ object ChatIntentParser {
             return null
         }
         if (expiry != null && (expiry.isBefore(today.minusYears(1)) || expiry.isAfter(today.plusYears(15)))) {
-            return null
+            return ChatIntent(kind, name, quantity, null, badDate = true)
         }
         return ChatIntent(kind, name, quantity, expiry)
     }

@@ -9,7 +9,10 @@ import com.freshtrack.ocr.auth.SupabaseClientProvider
 import io.github.jan.supabase.auth.auth
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import com.freshtrack.ocr.ChatGuide
 import com.freshtrack.ocr.ChatIntentParser
+import com.freshtrack.ocr.GuideState
+import com.freshtrack.ocr.GuideStep
 import com.freshtrack.ocr.LocalAnswer
 import com.freshtrack.ocr.LocalAsk
 import com.freshtrack.ocr.LocalAssistant
@@ -43,6 +46,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private var pendingAsk: LocalAsk? = null
 
+    private var choiceHandler: (suspend (Int, String) -> Unit)? = null
+
+    private var choiceMessageId: Long = -1L
+
+    private var guideState: GuideState? = null
+
+    private var guideTyped = false
+
     private val history = mutableListOf<ChatContent>()
     private var nextId = 0L
 
@@ -52,23 +63,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
 
-    val menuEntries get() = LocalAssistant.MENU
-
-    fun pickMenu(entry: LocalAssistant.MenuEntry) {
-        if (_sending.value) return
-        if (entry.query != null) {
-            send(entry.query, shownAs = entry.label)
-            return
-        }
-
-        pendingAction = null
-        pendingAsk = entry.ask
-        _messages.update {
-            it + ChatMessage(nextId++, ChatRole.USER, entry.label) +
-                    ChatMessage(nextId++, ChatRole.ASSISTANT, entry.prompt.orEmpty())
-        }
-    }
-
     var sharePantry: Boolean = false
 
     fun send(text: String, shownAs: String = text) {
@@ -76,6 +70,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (clean.isEmpty() || _sending.value) return
 
         _sending.value = true
+        clearChoices()
 
         val loading = ChatMessage(
             id = nextId++,
@@ -90,6 +85,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             val ctx = repository.loadLocalContext()
+
+            if (guideTyped) {
+                if (LocalAssistant.isNo(clean)) {
+                    guideTyped = false
+                    guideState = null
+                    showText(loading.id, "OK, cancelled. Nothing was changed.")
+                    return@launch
+                }
+                val step = ChatGuide.typed(guideState, clean, ctx)
+                guideTyped = false
+                if (step != null) {
+                    showStep(loading.id, step, clean)
+                    return@launch
+                }
+                guideState = null
+            }
 
             val ask = pendingAsk
             if (ask != null) {
@@ -205,7 +216,112 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
         pendingAction = shown.action
         pendingAsk = shown.ask
+
+        val options = scopeOptions()
+        val action = shown.action
+        if (options != null && action != null && (action is LocalAction.AddToShopping || action is LocalAction.AddProduct)) {
+            val ending = Regex("""\?\s*Reply yes to confirm or no to cancel\.$""")
+            val tail = if (action is LocalAction.AddProduct) ", in:" else " in:"
+            val question = if (ending.containsMatchIn(shown.text)) shown.text.replace(ending, tail)
+            else shown.text + "\nSave it in:"
+            showChoices(id, question, options.map { it.first }) { index, _ ->
+                val loadingId = thinking(options[index].first)
+                pendingAction = null
+                showText(loadingId, repository.execute(action, options[index].second))
+            }
+            return
+        }
+        if (action != null && (action is LocalAction.MarkUsed || action is LocalAction.UpdateProduct)) {
+            val question = shown.text.replace(Regex("""\s*Reply yes or no\.$"""), "")
+            showChoices(id, question, listOf("Yes", "No")) { index, label ->
+                val loadingId = thinking(label)
+                pendingAction = null
+                if (index == 0) showText(loadingId, repository.execute(action))
+                else showText(loadingId, "OK, cancelled. Nothing was changed.")
+            }
+            return
+        }
         showText(id, shown.text)
+    }
+
+    private fun scopeOptions(): List<Pair<String, com.freshtrack.ocr.InventoryScope>>? {
+        val userId = com.freshtrack.ocr.auth.CurrentUserProvider.getUserId() ?: return null
+        val household = com.freshtrack.ocr.auth.HouseholdSession.cached(getApplication<Application>(), userId)
+            ?: return null
+        val name = household.name.ifBlank { "Household" }
+        return listOf(
+            "Personal inventory" to com.freshtrack.ocr.InventoryScope(userId, null),
+            "$name inventory" to com.freshtrack.ocr.InventoryScope(userId, household.id)
+        )
+    }
+
+    private fun clearChoices() {
+        choiceHandler = null
+        choiceMessageId = -1L
+        _messages.update { list -> list.map { if (it.choices.isEmpty()) it else it.copy(choices = emptyList()) } }
+    }
+
+    private fun showChoices(id: Long, text: String, labels: List<String>, handler: suspend (Int, String) -> Unit) {
+        choiceHandler = handler
+        choiceMessageId = id
+        replace(id, ChatMessage(id, ChatRole.ASSISTANT, text, choices = labels))
+        _sending.value = false
+    }
+
+    private fun thinking(userText: String): Long {
+        val loading = ChatMessage(nextId++, ChatRole.ASSISTANT, "Thinking…", isLoading = true)
+        _messages.update { it + ChatMessage(nextId++, ChatRole.USER, userText) + loading }
+        return loading.id
+    }
+
+    fun pickChoice(messageId: Long, index: Int) {
+        if (_sending.value) return
+        val handler = choiceHandler ?: return
+        if (messageId != choiceMessageId) return
+        val label = _messages.value.firstOrNull { it.id == messageId }?.choices?.getOrNull(index) ?: return
+        clearChoices()
+        _sending.value = true
+        viewModelScope.launch { handler(index, label) }
+    }
+
+    fun openGuide() {
+        if (_sending.value) return
+        clearChoices()
+        pendingAction = null
+        pendingAsk = null
+        guideState = null
+        guideTyped = false
+        val id = nextId++
+        _messages.update { it + ChatMessage(id, ChatRole.ASSISTANT, "") }
+        showStep(id, ChatGuide.root(), "")
+    }
+
+    private fun showStep(id: Long, step: GuideStep, userText: String) {
+        guideState = step.state
+        guideTyped = step.typed
+        when {
+            step.query != null -> {
+                _messages.update { list ->
+                    list.filter { it.id != id && !(it.id == id + 1 && it.role == ChatRole.USER) }
+                }
+                _sending.value = false
+                send(step.query, shownAs = userText.ifBlank { step.query })
+            }
+            step.answer != null -> viewModelScope.launch { finishLocal(id, step.answer) }
+            step.choices.isNotEmpty() -> {
+                val state = step.state
+                val values = step.choices.map { it.value }
+                showChoices(id, step.text, step.choices.map { it.label }) { index, label ->
+                    val loadingId = thinking(label)
+                    val ctx = repository.loadLocalContext()
+                    showStep(loadingId, ChatGuide.choose(state, values[index], ctx), label)
+                }
+            }
+            else -> {
+                pendingAsk = step.ask
+                showText(id, step.text)
+            }
+        }
     }
 
     private fun showText(id: Long, text: String) {
@@ -218,6 +334,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         history.clear()
         pendingAction = null
         pendingAsk = null
+        clearChoices()
+        guideState = null
+        guideTyped = false
         _messages.value = listOf(welcomeMessage())
     }
 
