@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="diet_icon_circle">#E3EDE8</color>
+    <color name="diet_row_stroke">#D9DED9</color>
+    <color name="diet_suggestion_bg">#E3EDE8</color>
+</resources>

@@ -3,10 +3,12 @@ package com.freshtrack.ocr
 data class DietProfile(
     val allergens: Set<String> = emptySet(),
     val diet: String = DietOptions.DIET_NONE,
-    val conditions: Set<String> = emptySet()
+    val conditions: Set<String> = emptySet(),
+    val customAllergens: Set<String> = emptySet()
 ) {
     val isEmpty: Boolean
-        get() = allergens.isEmpty() && diet == DietOptions.DIET_NONE && conditions.isEmpty()
+        get() = allergens.isEmpty() && diet == DietOptions.DIET_NONE && conditions.isEmpty() &&
+                customAllergens.isEmpty()
 }
 
 object DietOptions {
@@ -50,6 +52,27 @@ object DietOptions {
     )
 
     fun label(list: List<Option>, key: String): String = list.firstOrNull { it.key == key }?.label ?: key
+
+    const val MAX_CUSTOM = 10
+
+    sealed class CustomResult {
+        data class Ok(val word: String) : CustomResult()
+        data class Error(val message: String) : CustomResult()
+    }
+
+    fun addCustom(text: String, existing: Set<String>): CustomResult {
+        val word = text.trim().replace(Regex("\\s+"), " ").lowercase()
+        if (word.length < 3) return CustomResult.Error("Type at least 3 letters.")
+        if (word.length > 30 || !Regex("^[\\p{L}][\\p{L} '\\-]*$").matches(word)) {
+            return CustomResult.Error("Use letters only, for example kiwi.")
+        }
+        if (word in existing) return CustomResult.Error("That one is already added.")
+        if (ALLERGENS.any { it.label.lowercase() == word || it.key == word }) {
+            return CustomResult.Error("That one is already in the list above.")
+        }
+        if (existing.size >= MAX_CUSTOM) return CustomResult.Error("You can add up to $MAX_CUSTOM.")
+        return CustomResult.Ok(word)
+    }
 }
 
 data class ProductFacts(
@@ -123,7 +146,7 @@ object DietChecker {
         val tags = facts.allergenTags.map { it.removePrefix("en:").lowercase() }.toSet()
         val noAllergenData = tags.isEmpty() && facts.ingredients.isNullOrBlank()
 
-        if (avoided.isNotEmpty()) {
+        if (avoided.isNotEmpty() || profile.customAllergens.isNotEmpty()) {
             var anyHit = false
             for ((key, reason) in avoided) {
                 val rule = RULES[key] ?: continue
@@ -137,6 +160,25 @@ object DietChecker {
                         out += DietWarning(
                             DietWarning.Level.CAUTION,
                             "Ingredients mention \"$word\", which may mean ${name.lowercase()} ($reason)."
+                        )
+                        anyHit = true
+                    }
+                }
+            }
+            for (word in profile.customAllergens) {
+                val reason = "you avoid $word"
+                val tagged = tags.any { it == word || it == word.replace(' ', '-') }
+                if (tagged) {
+                    out += DietWarning(DietWarning.Level.DANGER, "Contains $word ($reason).")
+                    anyHit = true
+                } else {
+                    val variants = listOf(word, word.removeSuffix("es"), word.removeSuffix("s"))
+                        .filter { it.length >= 3 }.distinct()
+                    val hit = mentions(facts.ingredients, variants)
+                    if (hit != null) {
+                        out += DietWarning(
+                            DietWarning.Level.CAUTION,
+                            "Ingredients mention \"$hit\", which may mean $word ($reason)."
                         )
                         anyHit = true
                     }

@@ -16,7 +16,8 @@ object DietProfileStore {
         return DietProfile(
             allergens = p.getStringSet("allergens", emptySet()).orEmpty().toSet(),
             diet = p.getString("diet", DietOptions.DIET_NONE) ?: DietOptions.DIET_NONE,
-            conditions = p.getStringSet("conditions", emptySet()).orEmpty().toSet()
+            conditions = p.getStringSet("conditions", emptySet()).orEmpty().toSet(),
+            customAllergens = p.getStringSet("custom_allergens", emptySet()).orEmpty().toSet()
         )
     }
 
@@ -25,6 +26,7 @@ object DietProfileStore {
             .putStringSet("allergens", profile.allergens)
             .putString("diet", profile.diet)
             .putStringSet("conditions", profile.conditions)
+            .putStringSet("custom_allergens", profile.customAllergens)
             .apply()
     }
 }

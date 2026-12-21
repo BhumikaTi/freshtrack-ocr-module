@@ -6,6 +6,12 @@
     <string name="diet_title">Dietary profile</string>
     <string name="diet_privacy">Saved only on this phone. Never uploaded or shared.</string>
     <string name="diet_allergies">Allergies</string>
+    <string name="diet_custom_row">Custom allergy</string>
+    <string name="diet_custom_title">Custom allergy</string>
+    <string name="diet_custom_save">Save</string>
+    <string name="diet_custom_label">Enter allergy name</string>
+    <string name="diet_custom_hint">e.g. Kiwi, Corn</string>
+    <string name="diet_custom_suggestions">Common suggestions</string>
     <string name="diet_diet">Diet</string>
     <string name="diet_conditions">Health conditions</string>
     <string name="diet_disclaimer">Warnings use product data that can be incomplete, and are not medical advice. Always read the packaging.</string>
