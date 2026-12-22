@@ -135,7 +135,7 @@
                         <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
                     </LinearLayout>
                     <View style="@style/SettingsDivider" />
-                    <LinearLayout android:id="@+id/rowFeatureRequest" style="@style/SettingsRow" android:clickable="false" android:focusable="false">
+                    <LinearLayout android:id="@+id/rowFeatureRequest" style="@style/SettingsRow">
                         <TextView style="@style/SettingsLabel" android:text="@string/settings_request_feature" />
                         <TextView style="@style/SettingsValue" android:text="@string/settings_chevron" />
                     </LinearLayout>

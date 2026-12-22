@@ -35,7 +35,12 @@
     <string name="settings_support">SUPPORT</string>
     <string name="settings_feedback">Send feedback</string>
     <string name="settings_feedback_hint">Tell us what worked well or what we can improve.</string>
-    <string name="settings_feedback_subject">FreshTrack feedback</string>
+    <string name="settings_feedback_subject">FreshTrack Feedback</string>
+    <string name="settings_feature_request_subject">FreshTrack Feature Request</string>
+    <string name="settings_support_email" translatable="false">freshtrack.team@gmail.com</string>
+    <string name="settings_no_email_app">No email app is available. You can email us at %1$s.</string>
+    <string name="settings_copy_email">Copy email address</string>
+    <string name="settings_email_copied">Email address copied</string>
     <string name="settings_feedback_share">Share your feedback</string>
     <string name="settings_feedback_empty">Please write your feedback first.</string>
     <string name="settings_no_share_app">No app is available to share feedback.</string>

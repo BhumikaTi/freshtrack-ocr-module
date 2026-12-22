@@ -2,6 +2,8 @@ package com.freshtrack.ocr.ui
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -9,6 +11,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import android.provider.Settings
 import android.text.InputType
 import android.view.View
@@ -89,7 +92,12 @@ class ProfileActivity : AppCompatActivity() {
         findViewById<View>(R.id.rowTheme).setOnClickListener {
             chooseTheme()
         }
-        findViewById<View>(R.id.rowFeedback).setOnClickListener { feedback() }
+        findViewById<View>(R.id.rowFeedback).setOnClickListener {
+            emailSupport(R.string.settings_feedback_subject)
+        }
+        findViewById<View>(R.id.rowFeatureRequest).setOnClickListener {
+            emailSupport(R.string.settings_feature_request_subject)
+        }
         findViewById<View>(R.id.rowAbout).setOnClickListener {
             explain(R.string.settings_about, R.string.settings_about_message)
         }
@@ -462,34 +470,28 @@ class ProfileActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun feedback() {
-        val input = inputField(getString(R.string.settings_feedback_hint), "", true)
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.settings_feedback)
-            .setView(input)
-            .setNegativeButton(R.string.settings_cancel, null)
-            .setPositiveButton(R.string.settings_share, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val text = input.text.toString().trim()
-                if (text.isEmpty()) {
-                    input.error = getString(R.string.settings_feedback_empty)
-                    return@setOnClickListener
-                }
-                try {
-                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, getString(R.string.settings_feedback_subject))
-                        putExtra(Intent.EXTRA_TEXT, "$text\n\nFreshTrack ${BuildConfig.VERSION_NAME}")
-                    }, getString(R.string.settings_feedback_share)))
-                    dialog.dismiss()
-                } catch (_: ActivityNotFoundException) {
-                    toast(R.string.settings_no_share_app)
-                }
-            }
+    private fun emailSupport(subject: Int) {
+        val address = getString(R.string.settings_support_email)
+        val title = getString(subject)
+        val email = Intent(Intent.ACTION_SENDTO).apply {
+            data = Uri.parse("mailto:${Uri.encode(address, "@")}?subject=${Uri.encode(title)}")
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(address))
+            putExtra(Intent.EXTRA_SUBJECT, title)
         }
-        dialog.show()
+        try {
+            startActivity(email)
+        } catch (_: ActivityNotFoundException) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(subject)
+                .setMessage(getString(R.string.settings_no_email_app, address))
+                .setNegativeButton(R.string.settings_cancel, null)
+                .setPositiveButton(R.string.settings_copy_email) { _, _ ->
+                    (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                        .setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), address))
+                    toast(R.string.settings_email_copied)
+                }
+                .show()
+        }
     }
 
     private fun inputField(hint: String, value: String, multiline: Boolean) = EditText(this).apply {
