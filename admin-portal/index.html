@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FreshTrack Admin</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="loginView" hidden>
+    <form id="loginForm">
+        <h1>FreshTrack Admin</h1>
+        <label>Email <input id="loginEmail" type="email" autocomplete="username" required></label>
+        <label>Password <input id="loginPassword" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Sign in</button>
+        <p id="loginError" class="error"></p>
+    </form>
+</section>
+
+<section id="appView" hidden>
+    <header>
+        <h1>FreshTrack Admin</h1>
+        <nav id="tabs">
+            <button data-tab="overview" class="active">Overview</button>
+            <button data-tab="users">Users</button>
+            <button data-tab="households">Households</button>
+            <button data-tab="categories">Categories</button>
+            <button data-tab="logs">Logs</button>
+        </nav>
+        <button id="signOut">Sign out</button>
+    </header>
+    <p id="message" class="error"></p>
+    <main id="content"></main>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
